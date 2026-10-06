@@ -12,6 +12,8 @@
         <x-slot:background>
             <x-barcode-scanner class="h-full w-full" />
         </x-slot:background>
+
+        <x-product-nutrition />
     </x-drawer>
 @endsection
 

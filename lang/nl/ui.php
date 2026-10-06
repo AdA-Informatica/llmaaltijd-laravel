@@ -58,5 +58,17 @@ return [
         'drawer_handle' => 'Scanpaneel verslepen',
         'scan_prompt' => 'Plaats de barcode binnen het kader.',
         'scan_success' => 'Barcode succesvol gescand!',
+
+        'scanned_product' => 'Gescand product',
+        'barcode' => 'Barcode:',
+        'nutrition_title' => 'Voedingswaarden',
+        'per_100g' => 'Per 100 gram',
+        'energy' => 'Energie',
+        'protein' => 'Eiwitten',
+        'carbohydrates' => 'Koolhydraten',
+        'fat' => 'Vet',
+        'sugars' => 'Suikers',
+        'salt' => 'Zout',
+        'scan_again' => 'Opnieuw scannen',
     ],
 ];

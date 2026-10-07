@@ -1,9 +1,9 @@
-@extends('Layouts.app', ['title' => 'LiveList · Registrerenscherm'])
+@extends('Layouts.app', ['title' => 'LLMaaltijd · Registrerenscherm'])
 
 @section('content')
 
-    <main class="mx-auto flex min-h-[calc(100vh-80px)] max-w-6xl items-center justify-center px-5 py-12">
-        <section class="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10">
+    <main class="mx-auto flex min-h-[calc(100vh-80px)] max-w-6xl items-center justify-center px-5 py-8">
+        <section class="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-8">
 
             <div class="flex gap-2 items-center text-center">
                 <div class="bg-[#4f39f6] p-2 rounded-2xl">
@@ -12,30 +12,38 @@
                     </svg>
                 </div>
 
-                <h1 class="font-bold text-3xl">LiveList</h1>
+                <h1 class="font-bold text-2xl">LLMaaltijd</h1>
             </div>
 
-            <div class="mt-12">
-                <h2 class="text-2xl font-medium">Maak je account aan</h2>
+            <div class="mt-5">
+                <h2 class="text-[1.3rem] font-medium">Maak je account aan</h2>
                 <p class="text-1xl text-gray-500">Maak een account aan en begin het beheren van je boodschappen</p>
             </div>
 
-            <form class="mt-8 space-y-5" action="#" method="post">
+            <form class="mt-6 space-y-3" action="{{ route('register.store') }}" method="post">
                 @csrf
 
                 <div>
                     <label class="mb-2 block text-sm font-semibold text-slate-700" for="name">Naam</label>
-                    <x-bladewind::input class="pl-10" name="name" type="text" placeholder="Jouw naam" prefix="user" prefix_is_icon="true" required="true"/>
+                    <x-bladewind::input class="pl-10" name="name" value="{{ old('name') }}" type="text" placeholder="Jouw naam" prefix="user" prefix_is_icon="true" required="true"/>
+
+                    @error('name')
+                        <p class="text-sm text-red-500">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div>
                     <label class="mb-2 block text-sm font-semibold text-slate-700" for="email">E-mailadres</label>
                     <x-bladewind::input class="pl-10" name="email" type="email" placeholder="JohnDoe@example.com" prefix="envelope" prefix_is_icon="true" required="true"/>
+
+                    @error('email')
+                        <p class="text-sm text-red-500">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="mb-0">
                     <label for="password">Wachtwoord</label>
-                    <x-bladewind::input class="pl-10" name="password" type="password" placeholder="Maak een sterk wachtwoord" prefix="key" prefix_is_icon="true" min="8" error_message="Je moet 8 tekens bevatten" show_error_line="true" viewable="true" required="true"/>
+                    <x-bladewind::input class="pl-10" name="password" type="password" placeholder="Maak een sterk wachtwoord" prefix="key" prefix_is_icon="true" min="8" viewable="true" required="true"/>
                 </div>
 
                 <div class="flex -mt-3 gap-1 items-center gap">
@@ -46,17 +54,29 @@
                     <p class="text-gray-500">Wachtwoord moet minimaal 8 tekens bevatten</p>
                 </div>
 
+                @error('password')
+                <p class="text-sm text-red-500">{{ $message }}</p>
+                @enderror
+
                 <div class="mt-8">
-                    <label for="passwordConfirm">Wachtwoord bevestigen</label>
-                    <x-bladewind::input class="pl-10" name="passwordConfirm" type="password" placeholder="Herhaal je wachtwoord" prefix="key" prefix_is_icon="true" min="8" error_message="Je moet 8 tekens bevatten" show_error_line="true" viewable="true" required="true"/>
+                    <label for="password_confirm">Wachtwoord bevestigen</label>
+                    <x-bladewind::input class="pl-10" name="password_confirmation" type="password" placeholder="Herhaal je wachtwoord" prefix="key" prefix_is_icon="true" min="8" error_message="Je moet 8 tekens bevatten" show_error_line="true" viewable="true" autocomplete="new-password" required="true"/>
+
+                    @error('password')
+                        <p class="text-sm text-red-500">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="flex mt-8">
-                    <x-bladewind::checkbox />
+                    <x-bladewind::checkbox name="terms" value="1" />
                     Ik ga akkoord met de <a href="#" class="ms-2 text-[#4f39f6]">Algemene voorwaarden</a>
                 </div>
 
-                <a class="mt-8 flex rounded-2xl py-2 items-center justify-center text-center text-[1.3rem] text-white bg-[#4f39f6]" href="#">Account aanmaken</a>
+                @error('terms')
+                    <p class="text-sm text-red-500">{{ $message }}</p>
+                @enderror
+
+                <button type="submit" class="mt-5 flex w-full rounded-2xl py-2 items-center justify-center text-center text-[1.3rem] text-white bg-[#4f39f6]">Account aanmaken</button>
             </form>
 
             <div class="my-6 flex items-center gap-4">
@@ -67,9 +87,9 @@
                 <div class="h-px flex-1 bg-slate-200"></div>
             </div>
 
-            <div class="mt-8 flex gap-2 items-center text-center justify-center">
+            <div class="mt-6 flex gap-2 items-center text-center justify-center">
                 <p class="text-gray-600">Heb je al een account?</p>
-                <a class="text-[#4f39f6]" href="#">Inloggen</a>
+                <a class="text-[#4f39f6]" href="{{ route('login') }}">Inloggen</a>
             </div>
 
         </section>

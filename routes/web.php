@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\authentication\LoginController;
+use App\Http\Controllers\authentication\LogoutController;
 use App\Http\Controllers\authentication\RegisterController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MealController;
@@ -20,6 +21,8 @@ Route::middleware('guest')->group(function (): void {
 });
 
 Route::middleware('auth')->group(function (): void {
+    Route::post('/logout', LogoutController::class)->name('logout');
+
     Route::get('/', [HomeController::class, 'index'])->name('home.index');
 
     Route::resource('account', AccountController::class)

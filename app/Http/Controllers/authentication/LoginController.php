@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\authentication;
 
+use App\Http\Requests\authentication\LoginRequest;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -14,16 +13,15 @@ use Illuminate\View\View;
 final class LoginController
 {
 
-    public function __invoke(Request $request): View|RedirectResponse
+    public function create(): View
     {
-        if ($request->isMethod('GET')) {
-            return view('authentication.login');
-        }
+        return view('authentication.login');
+    }
 
-        $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string']
-        ]);
+    public function store(LoginRequest $request): View|RedirectResponse
+    {
+
+        $credentials = $request->validated();
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             throw ValidationException::withMessages([

@@ -4,37 +4,29 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\authentication;
 
+use App\Http\Requests\authentication\RegisterRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\View\View;
 
 final class RegisterController
 {
 
-    public function __invoke(Request $request): View|RedirectResponse
+    public function create(): View
     {
-        if ($request->isMethod("GET")) return view ('authentication.register');
+        return view('authentication.register');
+    }
 
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => [
-                'required',
-                'email',
-                'max:255',
-                Rule::unique(User::class, 'email'),
-            ],
-            'password' => 'required|string|min:8|confirmed',
-            'terms' => 'accepted'
+    public function store(RegisterRequest $request): View|RedirectResponse
+    {
+        $validated = $request->validated();
+
+        User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password'])
         ]);
-
-        $user = new User();
-        $user->name = $validated['name'];
-        $user->email = $validated['email'];
-        $user->password = $validated['password'];
-        $user->save();
 
         return redirect()->route('login');
     }

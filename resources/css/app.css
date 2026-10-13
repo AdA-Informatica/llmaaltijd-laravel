@@ -2,6 +2,7 @@
 
 @source '../**/*.blade.php';
 @source '../**/*.ts';
+@source '../../vendor/bladewindui/ui/**/*.blade.php';
 
 @layer base {
     body {

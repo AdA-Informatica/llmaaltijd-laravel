@@ -23,6 +23,14 @@ final class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    public function getRememberToken(): ?string
+    {
+        $rememberToken = $this->getAttributes()['remember_token'] ?? null;
+
+        return $rememberToken === null ? null : (string) $rememberToken;
+    }
+
+
     /**
      * Get the attributes that should be cast.
      *

@@ -18,5 +18,7 @@ return [
         'ingredient_quantity_required' => 'Vul een hoeveelheid in.',
         'ingredient_quantity_numeric' => 'De hoeveelheid moet een getal zijn.',
         'ingredient_unit_required' => 'Kies een eenheid.',
+        'barcode_required' => 'Er is geen barcode gescand.',
+        'barcode_format' => 'Dit is geen geldige productbarcode. Een barcode bestaat uit 8 tot 14 cijfers.',
     ],
 ];

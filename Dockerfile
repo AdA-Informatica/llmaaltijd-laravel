@@ -49,10 +49,12 @@ RUN mkdir -p bootstrap/cache storage/app/public storage/framework/cache/data \
 # ── Production runtime ───────────────────────────────────────────
 FROM base AS production
 
+# The hosting proxy terminates TLS but drops the original request scheme.
 ENV APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
-    SERVER_NAME=:5678
+    SERVER_NAME=:5678 \
+    CADDY_SERVER_EXTRA_DIRECTIVES="request_header X-Forwarded-Proto https"
 
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && printf '%s\n' \

@@ -21,7 +21,6 @@ export default defineConfig({
                 'resources/js/app.ts',
                 'resources/js/barcode-scanner/index.ts',
                 'resources/js/drawer/index.ts',
-                'resources/js/scanner-page.ts',
             ],
             refresh: true,
         }),

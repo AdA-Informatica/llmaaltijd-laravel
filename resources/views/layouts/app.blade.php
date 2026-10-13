@@ -42,7 +42,7 @@
                         <a href="{{ route('scanner.index') }}"
                            @if (request()->routeIs('scanner.*')) aria-current="page" @endif
                             @class([
-                                'relative flex h-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors after:absolute after:inset-x-3 after:bottom-0 after:hidden after:h-0.5 after:rounded-full lg:flex-row lg:gap-2 lg:px-3 lg:text-sm lg:after:block',
+                                'relative flex h-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors lg:hidden',
                                 'text-slate-900 lg:after:bg-slate-900' => request()->routeIs('scanner.*'),
                                 'text-slate-500 hover:text-slate-700 lg:after:bg-transparent lg:hover:text-slate-900' => ! request()->routeIs('scanner.*'),
                             ])>
@@ -76,10 +76,6 @@
                             <x-bladewind::icon name="user-circle" :type="request()->routeIs('account.*') ? 'solid' : 'outline'" size="medium" />
                             <span>{{ __('ui.nav.account') }}</span>
                         </a>
-
-                        <button type="submit" onclick="showModal('logout-confirmation')" class="flex h-full w-full flex-col items-center justify-center gap-1 text-sm font-medium text-slate-500 transition-colors hover:text-red-600 cursor-pointer">
-                            Uitloggen
-                        </button>
 
                     </nav>
                 </div>

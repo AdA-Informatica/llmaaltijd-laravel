@@ -18,6 +18,7 @@ return [
 
     'python_api' => [
         'url' => env('PYTHON_API_URL', 'http://127.0.0.1:8001'),
+        'timeout' => (int) env('PYTHON_API_TIMEOUT', 30),
     ],
 
 ];

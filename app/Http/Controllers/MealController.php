@@ -9,13 +9,17 @@ use App\Http\Requests\SaveMealRequest;
 use App\Models\Meal;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 final readonly class MealController
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         return view('meals.index', [
-            'meals' => Meal::query()->latest('updated_at')->get(),
+            'meals' => $request->user()
+                ->meals()
+                ->latest('updated_at')
+                ->get()
         ]);
     }
 
@@ -36,15 +40,21 @@ final readonly class MealController
 
     public function store(SaveMealRequest $request): RedirectResponse
     {
-        Meal::query()->create($this->mealAttributes($request));
+        $request->user()
+            ->meals()
+            ->create($this->mealAttributes($request));
 
         return redirect()
             ->route('meals.index')
             ->with('status', __('messages.meals.created'));
     }
 
-    public function edit(Meal $meal): View
+    public function edit(Meal $meal, Request $request): View
     {
+        $meal = $request->user()
+            ->meals()
+            ->findOrFail($meal->getKey());
+
         return view('meals.edit', [
             'meal' => $meal,
             'prepDays' => PrepDay::options(),
@@ -60,8 +70,12 @@ final readonly class MealController
             ->with('status', __('messages.meals.updated'));
     }
 
-    public function destroy(Meal $meal): RedirectResponse
+    public function destroy(Meal $meal, Request $request): RedirectResponse
     {
+        $meal = $request->user()
+            ->meals()
+            ->findOrFail($meal->getKey());
+
         $meal->delete();
 
         return redirect()

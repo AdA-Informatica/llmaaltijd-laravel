@@ -5,7 +5,7 @@
         <p class="text-slate-500">Je wordt uitgelogd van dit apparaat.</p>
     </div>
 
-    <div class="flex mt-3 justify-between gap-3">
+    <div class="flex flex-col mt-3 gap-3 sm:flex-row">
         <button type="button" onclick="hideModal('logout-confirmation')" class="rounded-xl border flex-1 border-slate-300 px-2 py-2 font-medium text-slate-700 transition-colors hover:bg-slate-50">
             Annuleren
         </button>

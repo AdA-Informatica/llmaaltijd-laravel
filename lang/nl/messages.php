@@ -20,5 +20,8 @@ return [
         'ingredient_unit_required' => 'Kies een eenheid.',
         'barcode_required' => 'Er is geen barcode gescand.',
         'barcode_format' => 'Dit is geen geldige productbarcode. Een barcode bestaat uit 8 tot 14 cijfers.',
+        'search_term_required' => 'Vul een zoekterm in.',
+        'search_term_min' => 'Een zoekterm bestaat uit minimaal :min tekens.',
+        'search_term_max' => 'Een zoekterm bestaat uit maximaal :max tekens.',
     ],
 ];

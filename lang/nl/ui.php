@@ -58,5 +58,33 @@ return [
         'drawer_handle' => 'Scanpaneel verslepen',
         'scan_prompt' => 'Plaats de barcode binnen het kader.',
         'scan_success' => 'Barcode succesvol gescand!',
+
+        'empty' => 'Scan een barcode om de voedingswaarden te zien.',
+        'loading' => 'Product wordt opgehaald…',
+        'scanned_product' => 'Gescand product',
+        'unnamed_product' => 'Product zonder naam',
+        'barcode' => 'Barcode: :barcode',
+        'nutrition_title' => 'Voedingswaarden',
+        'per_100g' => 'Per 100 gram',
+        'amount' => ':value :unit',
+        'estimated' => 'Geschat',
+        'estimated_hint' => 'Waarden met "Geschat" ontbreken in Open Food Facts en zijn voorspeld door ons model.',
+        'nutrients' => [
+            'energy' => 'Energie',
+            'protein' => 'Eiwitten',
+            'carbohydrates' => 'Koolhydraten',
+            'fat' => 'Vet',
+            'sugars' => 'Suikers',
+            'salt' => 'Zout',
+        ],
+        'errors' => [
+            'not_found' => 'Dit product is niet gevonden in Open Food Facts.',
+            'unavailable' => 'De voedingswaarden konden niet worden opgehaald. Probeer het later opnieuw.',
+        ],
+        'scan_again' => 'Opnieuw scannen',
+    ],
+    'units' => [
+        'kcal' => 'kcal',
+        'g' => 'g',
     ],
 ];

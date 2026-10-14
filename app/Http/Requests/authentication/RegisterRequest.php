@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-namespace app\Http\Requests\authentication;
+namespace App\Http\Requests\authentication;
 
 use Illuminate\Foundation\Http\FormRequest;
 
 final class RegisterRequest extends FormRequest
 {
-
     public function authorize(): bool
     {
         return true;
@@ -23,5 +22,4 @@ final class RegisterRequest extends FormRequest
             'terms' => 'accepted',
         ];
     }
-
 }

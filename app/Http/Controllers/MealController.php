@@ -63,6 +63,10 @@ final readonly class MealController
 
     public function update(SaveMealRequest $request, Meal $meal): RedirectResponse
     {
+        $meal = $request->user()
+            ->meals()
+            ->findOrFail($meal->getKey());
+
         $meal->update($this->mealAttributes($request));
 
         return redirect()

@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-namespace app\Http\Requests\authentication;
+namespace App\Http\Requests\authentication;
 
 use Illuminate\Foundation\Http\FormRequest;
 
 final class LoginRequest extends FormRequest
 {
-
     public function authorize(): bool
     {
         return true;
@@ -18,8 +17,7 @@ final class LoginRequest extends FormRequest
     {
         return [
             'email' => 'required|string',
-            'password' => 'required|string'
+            'password' => 'required|string',
         ];
     }
-
 }

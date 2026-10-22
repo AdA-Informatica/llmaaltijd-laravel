@@ -19,13 +19,12 @@ return [
         'ingredient_quantity_required' => 'Vul een hoeveelheid in.',
         'ingredient_quantity_numeric' => 'De hoeveelheid moet een getal zijn.',
         'ingredient_unit_required' => 'Kies een eenheid.',
-
+        'barcode_required' => 'Er is geen barcode gescand.',
+        'barcode_format' => 'Dit is geen geldige productbarcode. Een barcode bestaat uit 8 tot 14 cijfers.',
         'name_required' => 'Vul je naam in.',
-
         'email_required' => 'Vul je e-mailadres in.',
         'email_invalid' => 'Je e-mailadres is ongeldig.',
         'email_unique' => 'Dit e-mailadres is al in gebruik.',
-
         'password_required' => 'Vul een wachtwoord in.',
         'password_min' => 'Je wachtwoord moet minimaal 8 tekens lang zijn.',
         'password_confirmed' => 'Je wachtwoorden komen niet overeen.',
@@ -34,5 +33,4 @@ return [
     'authentication' => [
         'invalid_credentials' => 'De combinatie van het e-mailadres en wachtwoord klopt niet.'
     ]
-
 ];

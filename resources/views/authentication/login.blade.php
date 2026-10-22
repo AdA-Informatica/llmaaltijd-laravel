@@ -1,4 +1,4 @@
-@extends('Layouts.app', ['title' => 'LLMaaltijd · Loginscherm'])
+@extends('layouts.app', ['title' => 'LLMaaltijd · Loginscherm'])
 
 @section('content')
 

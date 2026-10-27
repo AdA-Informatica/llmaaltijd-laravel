@@ -78,6 +78,8 @@
         </template>
     </fieldset>
 
+    <x-nutriments-total></x-nutriments-total>
+
     <x-bladewind::divider spacing="small" />
     <div class="flex flex-col gap-3 sm:flex-row">
         <x-bladewind::button class="w-full sm:w-auto" can_submit="true" type="secondary" icon="check" radius="medium" uppercasing="false">{{ $submitLabel }}</x-bladewind::button>

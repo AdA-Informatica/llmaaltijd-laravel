@@ -43,7 +43,7 @@ final class ProductDetailTest extends TestCase
 
     public function test_product_shows_prep_score_with_its_factors(): void
     {
-        Http::fake([self::PYTHON_URL.'/products/'.self::BARCODE => Http::response($this->pythonProduct())]);
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct())]);
 
         $component = Livewire::test(ProductDetail::class, ['barcode' => self::BARCODE]);
 
@@ -61,7 +61,7 @@ final class ProductDetailTest extends TestCase
 
     public function test_product_without_enough_data_shows_no_score(): void
     {
-        Http::fake([self::PYTHON_URL.'/products/'.self::BARCODE => Http::response($this->pythonProduct(total: null))]);
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct(total: null))]);
 
         $component = Livewire::test(ProductDetail::class, ['barcode' => self::BARCODE]);
 
@@ -73,7 +73,7 @@ final class ProductDetailTest extends TestCase
 
     public function test_unknown_product_shows_not_found_message(): void
     {
-        Http::fake([self::PYTHON_URL.'/products/'.self::BARCODE => Http::response(['detail' => 'Not Found'], 404)]);
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response(['detail' => 'Not Found'], 404)]);
 
         $component = Livewire::test(ProductDetail::class, ['barcode' => self::BARCODE]);
 
@@ -85,7 +85,7 @@ final class ProductDetailTest extends TestCase
     public function test_unreachable_python_service_shows_unavailable_message_and_reports_it(): void
     {
         Exceptions::fake();
-        Http::fake([self::PYTHON_URL.'/products/'.self::BARCODE => Http::failedConnection()]);
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::failedConnection()]);
 
         $component = Livewire::test(ProductDetail::class, ['barcode' => self::BARCODE]);
 
@@ -94,7 +94,7 @@ final class ProductDetailTest extends TestCase
     }
 
     /**
-     * Mirrors the response of the Python `/products/{barcode}` endpoint.
+     * Mirrors the response of the Python `/barcode` endpoint.
      *
      * @return array<string, mixed>
      */

@@ -83,7 +83,7 @@ final readonly class PythonService
      */
     public function findProductWithPrepScore(string $barcode): ?array
     {
-        $product = $this->getProduct('products/'.$barcode);
+        $product = $this->getProduct('barcode', ['barcode' => $barcode]);
 
         return $product === null ? null : $this->toScoredProduct($product);
     }
@@ -193,7 +193,7 @@ final readonly class PythonService
     }
 
     /**
-     * @param  array<string, mixed>  $product  Product returned by Python `/products`.
+     * @param  array<string, mixed>  $product  Product returned by Python `/barcode` or `/products/search`.
      * @return ScoredProduct
      */
     private function toScoredProduct(array $product): array

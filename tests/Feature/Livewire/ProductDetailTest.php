@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Livewire;
 
 use App\Livewire\ProductDetail;
+use App\Models\User;
 use App\Services\PythonServiceException;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
@@ -29,14 +30,14 @@ final class ProductDetailTest extends TestCase
     {
         $this->withoutVite();
 
-        $response = $this->get(route('products.show', self::BARCODE));
+        $response = $this->actingAs(User::factory()->make())->get(route('products.show', self::BARCODE));
 
         $response->assertOk()->assertSeeLivewire(ProductDetail::class);
     }
 
     public function test_product_page_rejects_an_invalid_barcode_with_404(): void
     {
-        $response = $this->get('/products/not-a-barcode');
+        $response = $this->actingAs(User::factory()->make())->get('/products/not-a-barcode');
 
         $response->assertNotFound();
     }

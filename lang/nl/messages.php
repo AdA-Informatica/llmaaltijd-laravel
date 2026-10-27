@@ -8,6 +8,7 @@ return [
         'updated' => 'Maaltijd bijgewerkt.',
         'deleted' => 'Maaltijd verwijderd.',
     ],
+
     'validation' => [
         'meal_name_required' => 'Vul een naam voor de maaltijd in.',
         'servings_required' => 'Vul het aantal porties in.',
@@ -23,5 +24,16 @@ return [
         'search_term_required' => 'Vul een zoekterm in.',
         'search_term_min' => 'Een zoekterm bestaat uit minimaal :min tekens.',
         'search_term_max' => 'Een zoekterm bestaat uit maximaal :max tekens.',
+        'name_required' => 'Vul je naam in.',
+        'email_required' => 'Vul je e-mailadres in.',
+        'email_invalid' => 'Je e-mailadres is ongeldig.',
+        'email_unique' => 'Dit e-mailadres is al in gebruik.',
+        'password_required' => 'Vul een wachtwoord in.',
+        'password_min' => 'Je wachtwoord moet minimaal 8 tekens lang zijn.',
+        'password_confirmed' => 'Je wachtwoorden komen niet overeen.',
     ],
+
+    'authentication' => [
+        'invalid_credentials' => 'De combinatie van het e-mailadres en wachtwoord klopt niet.'
+    ]
 ];

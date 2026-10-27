@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Livewire;
 
 use App\Livewire\ScannerProduct;
+use App\Models\User;
 use App\Services\PythonServiceException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Exceptions;
@@ -30,7 +31,7 @@ final class ScannerProductTest extends TestCase
     {
         $this->withoutVite();
 
-        $response = $this->get(route('scanner.index'));
+        $response = $this->actingAs(User::factory()->make())->get(route('scanner.index'));
 
         $response->assertOk()->assertSeeLivewire(ScannerProduct::class);
     }

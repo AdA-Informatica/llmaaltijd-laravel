@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Livewire;
 
 use App\Livewire\ProductSearch;
+use App\Models\User;
 use App\Services\PythonServiceException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Exceptions;
@@ -28,9 +29,16 @@ final class ProductSearchTest extends TestCase
     {
         $this->withoutVite();
 
-        $response = $this->get(route('products.index'));
+        $response = $this->actingAs(User::factory()->make())->get(route('products.index'));
 
         $response->assertOk()->assertSeeLivewire(ProductSearch::class);
+    }
+
+    public function test_guest_is_redirected_to_login(): void
+    {
+        $response = $this->get(route('products.index'));
+
+        $response->assertRedirect(route('login'));
     }
 
     public function test_search_shows_python_results_in_the_returned_order(): void

@@ -6,6 +6,7 @@ namespace App\Services;
 
 use Illuminate\Container\Attributes\Config;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -17,6 +18,19 @@ use Illuminate\Support\Facades\Http;
  *     barcode: string,
  *     name: string|null,
  *     nutrients: array<string, Nutrient>
+ * }
+ * @phpstan-type PrepScoreFactor array{key: string, value: float|null, score: int, weight: int, estimated: bool}
+ * @phpstan-type PrepScore array{
+ *     total: int|null,
+ *     based_on_estimates: bool,
+ *     price_status: string|null,
+ *     factors: list<PrepScoreFactor>
+ * }
+ * @phpstan-type ScoredProduct array{
+ *     barcode: string,
+ *     name: string|null,
+ *     nutrients: array<string, Nutrient>,
+ *     prep_score: PrepScore
  * }
  */
 final readonly class PythonService
@@ -54,15 +68,80 @@ final readonly class PythonService
      */
     public function findProductByBarcode(string $barcode): ?array
     {
+        $product = $this->getProduct('barcode', ['barcode' => $barcode]);
+
+        return $product === null ? null : $this->toScannedProduct($product);
+    }
+
+    /**
+     * Looks up a product including its Prep-score.
+     *
+     * @param  string  $barcode  Validated numeric barcode.
+     * @return ScoredProduct|null Null when the product is unknown.
+     *
+     * @throws PythonServiceException When the service is unreachable or fails.
+     */
+    public function findProductWithPrepScore(string $barcode): ?array
+    {
+        $product = $this->getProduct('barcode', ['barcode' => $barcode]);
+
+        return $product === null ? null : $this->toScoredProduct($product);
+    }
+
+    /**
+     * Searches products. Python returns them sorted by Prep-score and limits
+     * the number of results.
+     *
+     * @param  string  $searchTerm  Validated search term.
+     * @return list<ScoredProduct>
+     *
+     * @throws PythonServiceException When the service is unreachable or fails.
+     */
+    public function searchProducts(string $searchTerm): array
+    {
+        $response = $this->get('products/search', ['q' => $searchTerm]);
+
+        if ($response->failed()) {
+            throw PythonServiceException::failedResponse($response->status());
+        }
+
+        $products = $response->json();
+
+        if (! is_array($products)) {
+            return [];
+        }
+
+        return array_values(array_map(
+            fn (array $product): array => $this->toScoredProduct($product),
+            array_filter($products, fn (mixed $product): bool => is_array($product) && ($product['code'] ?? '') !== ''),
+        ));
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     *
+     * @throws PythonServiceException When the service is unreachable.
+     */
+    private function get(string $path, array $query = []): Response
+    {
         try {
-            $response = Http::acceptJson()
+            return Http::acceptJson()
                 ->timeout($this->timeout)
-                ->get(rtrim($this->baseUrl, '/').'/barcode', [
-                    'barcode' => $barcode,
-                ]);
+                ->get(rtrim($this->baseUrl, '/').'/'.$path, $query);
         } catch (ConnectionException $exception) {
             throw PythonServiceException::unreachable($exception);
         }
+    }
+
+    /**
+     * @param  array<string, string>  $query
+     * @return array<string, mixed>|null Null when the product is unknown.
+     *
+     * @throws PythonServiceException When the service is unreachable or fails.
+     */
+    private function getProduct(string $path, array $query = []): ?array
+    {
+        $response = $this->get($path, $query);
 
         if ($response->notFound()) {
             return null;
@@ -78,14 +157,14 @@ final readonly class PythonService
             return null;
         }
 
-        return $this->toScannedProduct($product);
+        return $product;
     }
 
     /**
      * Converts the Python response into the shape used by the interface, so
      * views never depend on Open Food Facts field names.
      *
-     * @param  array<string, mixed>  $product  Product returned by Python `/barcode`.
+     * @param  array<string, mixed>  $product  Product returned by Python.
      * @return ScannedProduct
      */
     private function toScannedProduct(array $product): array
@@ -110,6 +189,36 @@ final readonly class PythonService
             'barcode' => (string) $product['code'],
             'name' => $name === '' ? null : $name,
             'nutrients' => $nutrients,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $product  Product returned by Python `/barcode` or `/products/search`.
+     * @return ScoredProduct
+     */
+    private function toScoredProduct(array $product): array
+    {
+        $prepScore = is_array($product['prep_score'] ?? null) ? $product['prep_score'] : [];
+        $health = is_array($prepScore['health'] ?? null) ? $prepScore['health'] : [];
+        $factors = is_array($health['factors'] ?? null) ? $health['factors'] : [];
+
+        return [
+            ...$this->toScannedProduct($product),
+            'prep_score' => [
+                'total' => is_numeric($prepScore['total'] ?? null) ? (int) $prepScore['total'] : null,
+                'based_on_estimates' => ($prepScore['based_on_estimates'] ?? false) === true,
+                'price_status' => is_string($prepScore['price']['status'] ?? null) ? $prepScore['price']['status'] : null,
+                'factors' => array_values(array_map(
+                    fn (array $factor): array => [
+                        'key' => $factor['key'],
+                        'value' => is_numeric($factor['value'] ?? null) ? (float) $factor['value'] : null,
+                        'score' => (int) ($factor['score'] ?? 0),
+                        'weight' => (int) ($factor['weight'] ?? 0),
+                        'estimated' => ($factor['estimated'] ?? false) === true,
+                    ],
+                    array_filter($factors, fn (mixed $factor): bool => is_array($factor) && is_string($factor['key'] ?? null)),
+                )),
+            ],
         ];
     }
 }

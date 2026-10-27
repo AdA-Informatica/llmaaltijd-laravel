@@ -50,6 +50,15 @@ return [
         'delete_confirm' => 'Deze maaltijd verwijderen?',
         'empty' => 'Nog geen maaltijden',
         'empty_action' => 'Maaltijd maken',
+        'nutriments_title' => 'Totale voedingswaarden',
+        'nutriments' => [
+            'energy' => 'Energie',
+            'protein' => 'Eiwitten',
+            'carbohydrates' => 'Koolhydraten',
+            'fat' => 'Vet',
+            'sugars' => 'Suikers',
+            'salt' => 'Zout',
+        ],
     ],
     'scanner' => [
         'title' => 'Product scannen',

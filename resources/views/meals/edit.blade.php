@@ -10,7 +10,7 @@
             </a>
 
             <div class="flex flex-col">
-                <h2 class="font-medium text-[1.3rem] text-[#5b956e]">Maaltijdplanner</h2>
+                <h2 class="font-medium text-[1.3rem] text-[#5b956e]">{{ __('ui.meals.meal_planner') }}</h2>
                 <h1 class="text-3xl font-bold tracking-tight">{{ __('ui.meals.edit') }}</h1>
             </div>
         </div>
@@ -22,7 +22,7 @@
 
                 @if ($errors->any())
                     <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                        <p class="font-semibold">De maaltijd kon niet worden opgeslagen:</p>
+                        <p class="font-semibold">{{ __('ui.meals.not_saving_meal') }}</p>
 
                         <ul class="mt-2 list-inside list-disc">
                             @foreach ($errors->all() as $error)
@@ -32,20 +32,20 @@
                     </div>
                 @endif
 
-                <label for="name" class="font-medium">Maaltijdnaam</label>
+                <label for="name" class="font-medium">{{ __('ui.meals.name') }}</label>
                 <x-bladewind::input name="name" id="name" class="mt-2 rounded-2xl bg-[#fbfaf7]" placeholder="Bijv. Lasagna" value="{{ old('name', $meal->name) }}" required />
 
                 <div class="flex gap-3">
                     <div class="flex flex-col w-full">
-                        <label for="servings" class="font-medium">Aantal porties</label>
+                        <label for="servings" class="font-medium">{{ __('ui.meals.total_servings') }}</label>
                         <x-bladewind::input name="servings" id="servings" class="mt-2 rounded-2xl bg-[#fbfaf7]" numeric="true" placeholder="2" value="{{ old('servings', $meal->servings) }}" required />
                     </div>
 
                     <div class="flex flex-col w-full">
-                        <label for="prep_day" class="font-medium">Bereidingsdag</label>
+                        <label for="prep_day" class="font-medium">{{ __('ui.meals.prepare_day') }}</label>
 
                         <select id="prep_day" name="prep_day" class="bw-raw-select h-11 mt-2 w-full rounded-2xl bg-[#fbfaf7]" required>
-                            <option value="">Selecteer een dag</option>
+                            <option value="">{{ __('ui.meals.select_day') }}</option>
 
                             @foreach ($prepDays as $value => $label)
                                 <option value="{{ $value }}"
@@ -59,8 +59,8 @@
 
                 <div class="flex items-end border-t border-slate-200 mt-4 justify-between">
                     <div class="flex flex-col mt-8">
-                        <h3 class="font-medium text-[1.3rem]">Ingrediënten</h3>
-                        <p class="text-sm text-gray-500">Voeg toe wat je nodig hebt voor dit recept.</p>
+                        <h3 class="font-medium text-[1.3rem]">{{ __('ui.meals.ingredient') }}</h3>
+                        <p class="text-sm text-gray-500">{{ __('ui.meals.ingredient_description') }}</p>
                     </div>
 
                     <button type="button" data-add-ingredient class="flex gap-3 items-center hover:bg-[#eeeafd] p-2 rounded-2xl">
@@ -122,11 +122,11 @@
 
                 <div class="flex gap-4 items-start justify-end mt-2">
                     <a href="{{ route('meals.index') }}" type="button" class="rounded-xl border border-slate-300 px-4 py-3 text-[0.8rem] font-medium text-slate-700 transition-colors hover:bg-slate-50">
-                        Annuleren
+                        {{ __('ui.meals.cancel') }}
                     </a>
 
                     <button type="submit" class="rounded-xl bg-[#4f39f6] px-4 py-3 font-medium text-[0.8rem] text-white transition-colors hover:bg-[#402bd8]">
-                        Maaltijd opslaan
+                        {{ __('ui.meals.save') }}
                     </button>
                 </div>
             </form>

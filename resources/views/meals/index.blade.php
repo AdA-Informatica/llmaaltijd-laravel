@@ -16,7 +16,37 @@
                         <p class="mt-1 text-sm text-slate-500">{{ __('ui.meals.summary', ['servings' => $meal->servings, 'ingredients' => count($meal->ingredients ?? [])]) }}</p>
                     </div>
 
-                    <div class="mt-5 flex flex-wrap gap-2">
+                    <div class="mt-6 flex flex-wrap flex-col border-t border-slate-200 pt-5">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            {{ __('ui.meals.nutriments_title') }}
+                        </p>
+
+                        <div class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
+
+                            {{-- Define test nutriments --}}
+                            @php $nutriments = ['energy', 'protein', 'carbohydrates', 'fat', 'sugars', 'salt']; @endphp
+
+                            @foreach ($nutriments as $value)
+                                <div>
+                                    <p class="text-sm text-slate-500">
+                                        {{ __("ui.meals.nutriments.$value") }}
+                                    </p>
+
+                                    <p class="mt-1 text-s font-bold">
+                                        {{ random_int(100, 1000) }}
+
+                                        @if($value === 'energy')
+                                            kcal
+                                        @else
+                                            g
+                                        @endif
+                                    </p>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="mt-6 flex flex-wrap gap-2 border-t border-slate-200 pt-5">
                         @foreach ($meal->ingredients ?? [] as $ingredient)
                             <x-bladewind::tag label="{{ $ingredient['label'] }} · {{ $ingredient['quantity'] }} {{ $ingredient['unit'] }}" color="gray" :uppercasing="false" />
                         @endforeach

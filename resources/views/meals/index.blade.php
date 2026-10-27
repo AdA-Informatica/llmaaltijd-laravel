@@ -24,9 +24,7 @@
                         <div class="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
 
                             {{-- Define test nutriments --}}
-                            @php $nutriments = ['energy', 'protein', 'carbohydrates', 'fat', 'sugars', 'salt']; @endphp
-
-                            @foreach ($nutriments as $value)
+                            @foreach (App\Enums\Nutriments::options() as $value => $label)
                                 <div>
                                     <p class="text-sm text-slate-500">
                                         {{ __("ui.meals.nutriments.$value") }}

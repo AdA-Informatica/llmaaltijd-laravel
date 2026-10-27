@@ -41,22 +41,30 @@ if (mealForm !== null) {
      */
     const reindexRows = (): void => {
         rows().forEach((row, index) => {
-            row.querySelectorAll<NamedFormControl>('[name]').forEach((input) => {
-                input.name = input.name.replace(
-                    /ingredient_(label|quantity|unit)_(?:\d+|__INDEX__)/,
+            const fields: NamedFormControl[] = [
+                ...row.querySelectorAll<NamedFormControl>(
+                    'input[name], select[name]',
+                ),
+            ];
+
+            fields.forEach((field) => {
+                field.name = field.name.replace(
+                    /ingredient_(label|quantity|unit)_.*/,
                     `ingredient_$1_${index}`,
                 );
+
+                if (field.id.startsWith('ingredient_')) {
+                    field.id = field.id.replace(
+                        /ingredient_(label|quantity|unit)_.*/,
+                        `ingredient_$1_${index}`,
+                    );
+                }
             });
-            row.querySelectorAll<HTMLElement>('[id]').forEach((input) => {
-                input.id = input.id.replace(
-                    /ingredient_(label|quantity|unit)_(?:\d+|__INDEX__)/,
-                    `ingredient_$1_${index}`,
-                );
-            });
+
             row.querySelectorAll<HTMLLabelElement>('label[for]').forEach((label) => {
                 label.htmlFor = label.htmlFor.replace(
-                    /ingredient_(label|quantity|unit)_(?:\d+|__INDEX__)/,
-                    `ingredient_$1_${index}`,
+                    /ingredient_(label|quantity|unit)_.*/,
+                    (match) => match.replace(/_.*/, `_${index}`),
                 );
             });
         });
@@ -64,7 +72,10 @@ if (mealForm !== null) {
         const onlyRow = rows().length === 1;
 
         rows().forEach((row) => {
-            requiredElement<HTMLButtonElement>(row, '[data-remove-ingredient]').disabled = onlyRow;
+            requiredElement<HTMLButtonElement>(
+                row,
+                '[data-remove-ingredient]',
+            ).disabled = onlyRow;
         });
     };
 

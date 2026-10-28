@@ -10,14 +10,13 @@ use App\Models\User;
 
 final class DashboardDataService
 {
-
     public function buildFor(User $user): array
     {
         $userMeals = $user->meals()->get();
 
         $hour = now()->hour;
 
-        $greeting = match(true) {
+        $greeting = match (true) {
             $hour >= 6 && $hour < 12 => 'Goedemorgen',
             $hour >= 12 && $hour < 18 => 'Goedemiddag',
             $hour >= 18 && $hour < 24 => 'Goedeavond',
@@ -39,8 +38,8 @@ final class DashboardDataService
         $uniqueIngredientCount = $plannedMeals
             ->flatMap(
                 fn (Meal $meal): array => array_column(
-                    $meal->ingredients ?? [],
-                    'label'
+                    $meal->products ?? [],
+                    'name',
                 ),
             )
             ->map(fn (mixed $label): string => mb_strtolower(trim((string) $label)))
@@ -55,8 +54,7 @@ final class DashboardDataService
             'prepDays' => PrepDay::cases(),
             'plannedMealCount' => $plannedMeals->count(),
             'totalServings' => (int) $plannedMeals->sum('servings'),
-            'uniqueIngredientCount' => $uniqueIngredientCount
+            'uniqueIngredientCount' => $uniqueIngredientCount,
         ];
     }
-
 }

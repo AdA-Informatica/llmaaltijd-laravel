@@ -135,6 +135,8 @@ return [
     'products' => [
         'title' => 'Producten',
         'intro' => 'Zoek een product en vergelijk de Prep-score.',
+        'save_to_catalog' => 'Toevoegen aan mijn producten',
+        'saved_to_catalog' => 'Product toegevoegd aan je producten.',
         'search_label' => 'Product zoeken',
         'search_placeholder' => 'Bijvoorbeeld yoghurt',
         'search' => 'Zoeken',

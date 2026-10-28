@@ -7,9 +7,11 @@ namespace App\Http\Controllers;
 use App\Enums\PrepDay;
 use App\Http\Requests\SaveMealRequest;
 use App\Models\Meal;
+use App\Models\Product;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 final readonly class MealController
 {
@@ -19,30 +21,36 @@ final readonly class MealController
             'meals' => $request->user()
                 ->meals()
                 ->latest('updated_at')
-                ->get()
+                ->get(),
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
+        $meal = new Meal([
+            'name' => '',
+            'servings' => null,
+            'prep_day' => null,
+            'products' => [
+                ['product_id' => '', 'name' => '', 'amount' => null, 'unit' => null],
+            ],
+        ]);
+
         return view('meals.create', [
-            'meal' => new Meal([
-                'name' => '',
-                'servings' => null,
-                'prep_day' => null,
-                'ingredients' => [
-                    ['label' => '', 'quantity' => null, 'unit' => null],
-                ],
-            ]),
+            'meal' => $meal,
             'prepDays' => PrepDay::options(),
+            'products' => $request->user()->products()->orderBy('name')->get(),
         ]);
     }
 
     public function store(SaveMealRequest $request): RedirectResponse
     {
-        $request->user()
+        $attributes = $this->mealAttributes($request);
+        $attributes['products'] = $this->ownedMealProducts($request, $attributes['products']);
+
+        $meal = $request->user()
             ->meals()
-            ->create($this->mealAttributes($request));
+            ->create($attributes);
 
         return redirect()
             ->route('meals.index')
@@ -58,6 +66,7 @@ final readonly class MealController
         return view('meals.edit', [
             'meal' => $meal,
             'prepDays' => PrepDay::options(),
+            'products' => $request->user()->products()->orderBy('name')->get(),
         ]);
     }
 
@@ -67,7 +76,10 @@ final readonly class MealController
             ->meals()
             ->findOrFail($meal->getKey());
 
-        $meal->update($this->mealAttributes($request));
+        $attributes = $this->mealAttributes($request);
+        $attributes['products'] = $this->ownedMealProducts($request, $attributes['products']);
+
+        $meal->update($attributes);
 
         return redirect()
             ->route('meals.index')
@@ -88,7 +100,7 @@ final readonly class MealController
     }
 
     /**
-     * @return array{name: string, servings: int, prep_day: string, ingredients: list<array{label: string, quantity: float, unit: string}>}
+     * @return array{name: string, servings: int, prep_day: string, products: list<array{product_id: string, name: string, amount: float, unit: string}>}
      */
     private function mealAttributes(SaveMealRequest $request): array
     {
@@ -98,14 +110,42 @@ final readonly class MealController
             'name' => trim($validated['name']),
             'servings' => (int) $validated['servings'],
             'prep_day' => $validated['prep_day'],
-            'ingredients' => collect($validated['ingredients'])
+            'products' => collect($validated['ingredients'])
                 ->map(fn (array $ingredient): array => [
-                    'label' => trim($ingredient['label']),
-                    'quantity' => (float) $ingredient['quantity'],
+                    'product_id' => $ingredient['product_id'],
+                    'name' => '',
+                    'amount' => (float) $ingredient['quantity'],
                     'unit' => $ingredient['unit'],
                 ])
                 ->values()
                 ->all(),
         ];
+    }
+
+    /**
+     * @param  list<array{product_id: string, name: string, amount: float, unit: string}>  $products
+     * @return list<array{product_id: string, name: string, amount: float, unit: string}>
+     */
+    private function ownedMealProducts(SaveMealRequest $request, array $products): array
+    {
+        $ownedProducts = $request->user()
+            ->products()
+            ->whereIn('_id', array_column($products, 'product_id'))
+            ->get()
+            ->keyBy(fn (Product $product): string => (string) $product->getKey());
+
+        foreach ($products as $index => $product) {
+            $catalogProduct = $ownedProducts->get($product['product_id']);
+
+            if (! $catalogProduct instanceof Product) {
+                throw ValidationException::withMessages([
+                    "ingredients.$index.product_id" => __('messages.validation.meal_product_invalid'),
+                ]);
+            }
+
+            $products[$index]['name'] = $catalogProduct->name;
+        }
+
+        return $products;
     }
 }

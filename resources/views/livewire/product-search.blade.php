@@ -32,8 +32,8 @@
         @else
             <ul class="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 @foreach ($products as $product)
-                    <li wire:key="product-{{ $product['barcode'] }}">
-                        <a href="{{ route('products.show', $product['barcode']) }}" class="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4 transition-colors hover:border-slate-400">
+                    <li wire:key="product-{{ $product['barcode'] }}" class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
+                        <a href="{{ route('products.show', $product['barcode']) }}" class="flex min-w-0 items-center justify-between gap-4">
                             <div class="min-w-0">
                                 <p class="truncate font-semibold text-slate-900">{{ $product['name'] ?? __('ui.scanner.unnamed_product') }}</p>
                                 <p class="mt-1 text-sm text-slate-500">{{ __('ui.scanner.barcode', ['barcode' => $product['barcode']]) }}</p>
@@ -41,9 +41,15 @@
                                     <x-estimated-badge class="mt-2" />
                                 @endif
                             </div>
-
                             <x-prep-score-badge :total="$product['prep_score']['total']" />
                         </a>
+                        @if (in_array($product['barcode'], $savedBarcodes, true))
+                            <span class="shrink-0 text-sm font-medium text-emerald-700">{{ __('ui.products.saved_to_catalog') }}</span>
+                        @else
+                            <x-bladewind::button type="secondary" radius="medium" uppercasing="false" wire:click="addToCatalog('{{ $product['barcode'] }}')" wire:loading.attr="disabled" wire:target="addToCatalog">
+                                {{ __('ui.products.save_to_catalog') }}
+                            </x-bladewind::button>
+                        @endif
                     </li>
                 @endforeach
             </ul>

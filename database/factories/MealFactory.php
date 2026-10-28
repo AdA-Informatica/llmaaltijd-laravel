@@ -20,9 +20,9 @@ final class MealFactory extends Factory
             'name' => $name,
             'servings' => fake()->numberBetween(2, 6),
             'prep_day' => fake()->randomElement(PrepDay::cases())->value,
-            'ingredients' => [
-                ['label' => 'Tomaten', 'quantity' => 400.0, 'unit' => 'g'],
-                ['label' => 'Uien', 'quantity' => 150.0, 'unit' => 'g'],
+            'products' => [
+                ['barcode' => '0000000000001', 'name' => 'Tomaten', 'amount' => 400.0, 'unit' => 'g'],
+                ['barcode' => '0000000000002', 'name' => 'Uien', 'amount' => 150.0, 'unit' => 'g'],
             ],
         ];
     }

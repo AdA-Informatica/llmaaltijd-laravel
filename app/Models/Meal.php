@@ -16,6 +16,9 @@ use MongoDB\Laravel\Eloquent\Model;
 #[Connection('mongodb')]
 #[Table('meals')]
 #[UseFactory(MealFactory::class)]
+/**
+ * @property list<array{product_id: string, name: string, amount: float|int, unit: string}> $products
+ */
 final class Meal extends Model
 {
     /** @use HasFactory<MealFactory> */
@@ -31,7 +34,7 @@ final class Meal extends Model
         return [
             'servings' => 'integer',
             'prep_day' => PrepDay::class,
-            'ingredients' => 'array',
+            'products' => 'array',
         ];
     }
 }

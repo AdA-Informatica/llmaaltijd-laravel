@@ -193,8 +193,8 @@
                             </div>
 
                             <div class="flex flex-wrap gap-2 mb-3">
-                                @foreach ($meal->ingredients ?? [] as $ingredient)
-                                    <label for="ingredient" class="text-[#467655] bg-[#f4f8f2] p-2 rounded-2xl text-[0.8rem] font-sans">{{ $ingredient['label'] }}</label>
+                                @foreach ($meal->products ?? [] as $ingredient)
+                                    <label for="ingredient" class="text-[#467655] bg-[#f4f8f2] p-2 rounded-2xl text-[0.8rem] font-sans">{{ $ingredient['name'] }}</label>
                                 @endforeach
                             </div>
                         @empty

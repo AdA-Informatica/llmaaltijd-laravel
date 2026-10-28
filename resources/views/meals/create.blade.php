@@ -16,7 +16,7 @@
         </div>
 
         <section class="mt-8 w-full border border-slate-200 rounded-2xl p-8 bg-white">
-            <form action="{{ route('meals.store') }}" method="post" class="space-y-5" data-meal-form>
+            <form action="{{ route('meals.store') }}" method="post" class="space-y-5" data-meal-form data-estimated-label="{{ __('ui.scanner.estimated') }}">
                 @csrf
 
                 @if ($errors->any())
@@ -61,19 +61,35 @@
                         <p class="text-sm text-gray-500">{{ __('ui.meals.ingredient_description') }}</p>
                     </div>
 
-                    <button type="button" data-add-ingredient class="flex gap-3 items-center hover:bg-[#eeeafd] p-2 rounded-2xl">
+                    <button type="button" data-add-ingredient aria-label="{{ __('ui.meal_form.add_ingredient') }}" class="flex gap-3 items-center hover:bg-[#eeeafd] p-2 rounded-2xl">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="#4f39f6" class="size-6">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
                         </svg>
 
-                        <span class="font-medium text-[#4f39f6] text-[1.1rem]">{{ __('ui.meals.create') }}</span>
+                        <span class="hidden font-medium text-[#4f39f6] text-[1.1rem] min-[576px]:inline">{{ __('ui.meals.create') }}</span>
                     </button>
                 </div>
 
+                @if ($products->isEmpty())
+                    <p class="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+                        Je productenlijst is leeg. Voeg eerst producten toe via <a class="font-semibold underline" href="{{ route('products.index') }}">Producten</a> of de scanner.
+                    </p>
+                @endif
+
                 <div data-ingredient-list class="space-y-3 mt-2">
-                    <div data-ingredient-row class="flex gap-3 items-start">
-                        <div class="flex-1 min-w-0">
-                            <x-bladewind::input name="ingredient_label_0" id="ingredient_label_0" class="rounded-2xl bg-[#fbfaf7] w-full" placeholder="Ingrediënt" required />
+                    <div data-ingredient-row class="flex flex-wrap gap-3 items-start">
+                        <div class="flex w-full min-w-0 items-start gap-2 min-[576px]:flex-1">
+                            <select name="ingredient_product_id_0" id="ingredient_product_id_0" class="bw-raw-select h-11 min-w-0 flex-1 rounded-2xl bg-[#fbfaf7]" required>
+                                <option value="">Kies een product</option>
+                                @foreach ($products as $product)
+                                    <option value="{{ $product->getKey() }}" data-product-info="{{ json_encode($product->only(['name', 'barcode', 'categories', 'ingredients_text', 'nova_groups', 'nova_estimated', 'nutrients', 'prep_score']), JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}" @selected(old('ingredient_product_id_0') === (string) $product->getKey())>{{ $product->name }} ({{ $product->barcode }})</option>
+                                @endforeach
+                            </select>
+                                <button data-remove-ingredient type="button" class="mt-0 flex size-11 shrink-0 items-center justify-center rounded-2xl text-gray-300 hover:bg-[#fffbfa] hover:text-[#eecdc9] max-[575px]:flex min-[576px]:hidden" aria-label="Ingredi&#235;nt verwijderen">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" class="size-6 stroke-current">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
+                                    </svg>
+                                </button>
                         </div>
 
                         <div class="w-24 shrink-0">
@@ -84,19 +100,29 @@
                             <option value="g">g</option>
                             <option value="ml">ml</option>
                         </select>
-
-                        <button data-remove-ingredient type="button" class="mt-0 flex size-11 shrink-0 items-center justify-center rounded-2xl text-gray-300 hover:bg-[#fffbfa] hover:text-[#eecdc9]" aria-label="Ingrediënt verwijderen">
+                        <button data-remove-ingredient type="button" class="hidden size-11 shrink-0 items-center justify-center rounded-2xl text-gray-300 hover:bg-[#fffbfa] hover:text-[#eecdc9] min-[576px]:flex" aria-label="Ingredi&#235;nt verwijderen">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" class="size-6 stroke-current">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
                             </svg>
                         </button>
+                        <div data-product-details class="mt-2 hidden w-full min-w-0" aria-live="polite"></div>
                     </div>
                 </div>
 
                 <template data-ingredient-template>
-                    <div data-ingredient-row class="flex gap-3 items-start">
-                        <div class="flex-1 min-w-0">
-                            <x-bladewind::input name="ingredient_label__INDEX__" id="ingredient_label__INDEX__" class="rounded-2xl bg-[#fbfaf7] w-full" placeholder="Ingrediënt" required />
+                    <div data-ingredient-row class="flex flex-wrap gap-3 items-start">
+                        <div class="flex w-full min-w-0 items-start gap-2 min-[576px]:flex-1">
+                            <select name="ingredient_product_id__INDEX__" id="ingredient_product_id__INDEX__" class="bw-raw-select h-11 min-w-0 flex-1 rounded-2xl bg-[#fbfaf7]" required>
+                                <option value="">Kies een product</option>
+                                @foreach ($products as $product)
+                                    <option value="{{ $product->getKey() }}" data-product-info="{{ json_encode($product->only(['name', 'barcode', 'categories', 'ingredients_text', 'nova_groups', 'nova_estimated', 'nutrients', 'prep_score']), JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_HEX_TAG) }}">{{ $product->name }} ({{ $product->barcode }})</option>
+                                @endforeach
+                            </select>
+                                <button data-remove-ingredient type="button" class="mt-0 flex size-11 shrink-0 items-center justify-center rounded-2xl text-gray-300 hover:bg-[#fffbfa] hover:text-[#eecdc9] max-[575px]:flex min-[576px]:hidden" aria-label="Ingredi&#235;nt verwijderen">
+                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" class="size-6 stroke-current">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
+                                    </svg>
+                                </button>
                         </div>
 
                         <div class="w-24 shrink-0">
@@ -107,12 +133,12 @@
                             <option value="g">g</option>
                             <option value="ml">ml</option>
                         </select>
-
-                        <button data-remove-ingredient type="button" class="mt-0 flex size-11 shrink-0 items-center justify-center rounded-2xl text-gray-300 hover:bg-[#fffbfa] hover:text-[#eecdc9]" aria-label="Ingrediënt verwijderen">
+                        <button data-remove-ingredient type="button" class="hidden size-11 shrink-0 items-center justify-center rounded-2xl text-gray-300 hover:bg-[#fffbfa] hover:text-[#eecdc9] min-[576px]:flex" aria-label="Ingredi&#235;nt verwijderen">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" class="size-6 stroke-current">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/>
                             </svg>
                         </button>
+                        <div data-product-details class="mt-2 hidden w-full min-w-0" aria-live="polite"></div>
                     </div>
                 </template>
 

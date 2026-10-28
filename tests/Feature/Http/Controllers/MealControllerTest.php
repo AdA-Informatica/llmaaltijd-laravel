@@ -5,27 +5,47 @@ declare(strict_types=1);
 namespace Tests\Feature\Http\Controllers;
 
 use App\Models\Meal;
+use App\Models\Product;
+use App\Models\User;
 use Tests\TestCase;
 
 final class MealControllerTest extends TestCase
 {
+    private User $user;
+
+    private Product $product;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         Meal::query()->delete();
+        Product::query()->delete();
+        $this->user = User::factory()->create();
+        $this->product = $this->user->products()->create([
+            'barcode' => '8711111111111',
+            'name' => 'Tacoschelpen',
+            'categories' => ['Tortillas'],
+            'ingredients_text' => 'Mais, water',
+            'nova_groups' => 2,
+            'nutrients' => ['energy' => ['value' => 300, 'unit' => 'kcal', 'estimated' => false]],
+            'prep_score' => ['total' => 80, 'price_status' => 'not_used'],
+        ]);
+        $this->actingAs($this->user);
     }
 
     protected function tearDown(): void
     {
         Meal::query()->delete();
+        Product::query()->delete();
+        $this->user->delete();
 
         parent::tearDown();
     }
 
     public function test_index_renders_saved_meals(): void
     {
-        Meal::factory()->create(['name' => 'Groentelasagne']);
+        Meal::factory()->for($this->user)->create(['name' => 'Groentelasagne']);
 
         $response = $this->get(route('meals.index'));
 
@@ -41,13 +61,14 @@ final class MealControllerTest extends TestCase
         $this->assertSame('Tacoavond', $meal->name);
         $this->assertSame(4, $meal->servings);
         $this->assertSame([
-            ['label' => 'Tacoschelpen', 'quantity' => 12, 'unit' => 'g'],
-        ], $meal->ingredients);
+            ['product_id' => (string) $this->product->getKey(), 'name' => 'Tacoschelpen', 'amount' => 12, 'unit' => 'g'],
+        ], $meal->products);
+        $this->assertNotSame('8711111111111', (string) $this->product->getKey());
     }
 
     public function test_valid_payload_updates_a_meal(): void
     {
-        $meal = Meal::factory()->create(['name' => 'Oude naam']);
+        $meal = Meal::factory()->for($this->user)->create(['name' => 'Oude naam']);
 
         $response = $this->put(route('meals.update', $meal), $this->mealPayload([
             'name' => 'Nieuwe naam',
@@ -60,9 +81,36 @@ final class MealControllerTest extends TestCase
         $this->assertSame(2, $updatedMeal->servings);
     }
 
+    public function test_create_form_lists_products_owned_by_the_user(): void
+    {
+        $response = $this->get(route('meals.create'));
+
+        $response->assertOk()
+            ->assertSee('ingredient_product_id_0', false)
+            ->assertSeeText('Tacoschelpen')
+            ->assertSeeText('8711111111111');
+    }
+
+    public function test_meal_cannot_reference_another_users_product(): void
+    {
+        $otherUser = User::factory()->create();
+        $otherProduct = $otherUser->products()->create([
+            'barcode' => '8722222222222',
+            'name' => 'Anders product',
+        ]);
+
+        $response = $this->post(route('meals.store'), $this->mealPayload([
+            'ingredient_product_id_0' => (string) $otherProduct->getKey(),
+        ]));
+
+        $response->assertSessionHasErrors('ingredients.0.product_id');
+        $otherProduct->delete();
+        $otherUser->delete();
+    }
+
     public function test_destroy_removes_the_meal(): void
     {
-        $meal = Meal::factory()->create();
+        $meal = Meal::factory()->for($this->user)->create();
 
         $response = $this->delete(route('meals.destroy', $meal));
 
@@ -90,7 +138,7 @@ final class MealControllerTest extends TestCase
             'name' => 'Tacoavond',
             'servings' => 4,
             'prep_day' => 'Friday',
-            'ingredient_label_0' => 'Tacoschelpen',
+            'ingredient_product_id_0' => (string) $this->product->getKey(),
             'ingredient_quantity_0' => 12,
             'ingredient_unit_0' => 'g',
         ], $overrides);

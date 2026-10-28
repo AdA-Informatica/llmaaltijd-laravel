@@ -58,8 +58,32 @@ final class ProductSearchTest extends TestCase
             ->assertSeeTextInOrder(['Yoghurt naturel', 'Yoghurt aardbei', 'Yoghurt drank'])
             ->assertSeeText('Goed')
             ->assertSeeText('Matig')
-            ->assertSeeText('Geen score');
+            ->assertSeeText('Geen score')
+            ->assertSeeText('Toevoegen aan mijn producten');
         Http::assertSent(fn (Request $request): bool => $request->url() === self::PYTHON_URL.'/products/search?q=yoghurt');
+    }
+
+    public function test_search_result_can_be_added_to_the_users_catalog(): void
+    {
+        $user = User::factory()->create();
+        Http::fake([
+            self::PYTHON_URL.'/products/search*' => Http::response([$this->pythonProduct('8711111111111', 'Yoghurt naturel', 82)]),
+            self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct('8711111111111', 'Yoghurt naturel', 82)),
+        ]);
+
+        Livewire::actingAs($user)
+            ->test(ProductSearch::class)
+            ->set('form.searchTerm', 'yoghurt')
+            ->call('search')
+            ->call('addToCatalog', '8711111111111')
+            ->assertSet('savedBarcodes', ['8711111111111']);
+
+        $product = $user->products()->where('barcode', '8711111111111')->firstOrFail();
+        $this->assertNotSame('8711111111111', (string) $product->getKey());
+        $this->assertSame('Yoghurt naturel', $product->name);
+
+        $product->delete();
+        $user->delete();
     }
 
     public function test_search_without_results_shows_empty_message(): void

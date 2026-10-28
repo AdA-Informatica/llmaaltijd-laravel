@@ -5,6 +5,16 @@
             <p class="mt-1 text-sm text-slate-500">{{ __('ui.scanner.barcode', ['barcode' => $product['barcode']]) }}</p>
         </div>
 
+        <div class="my-5">
+            @if ($saved)
+                <p class="text-sm font-medium text-emerald-700" role="status">{{ __('ui.products.saved_to_catalog') }}</p>
+            @else
+                <x-bladewind::button type="secondary" radius="medium" uppercasing="false" wire:click="saveToCatalog">
+                    {{ __('ui.products.save_to_catalog') }}
+                </x-bladewind::button>
+            @endif
+        </div>
+
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <x-prep-score :prep-score="$product['prep_score']" />
             <x-nutrition-card :nutrients="$product['nutrients']" />

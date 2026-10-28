@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Livewire;
+
+use App\Livewire\ProductSearch;
+use App\Models\User;
+use App\Services\PythonServiceException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Http;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+final class ProductSearchTest extends TestCase
+{
+    private const string PYTHON_URL = 'http://python.test';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config()->set('services.python_api.url', self::PYTHON_URL);
+        Http::preventStrayRequests();
+    }
+
+    public function test_products_page_renders_the_search_component(): void
+    {
+        $this->withoutVite();
+
+        $response = $this->actingAs(User::factory()->make())->get(route('products.index'));
+
+        $response->assertOk()->assertSeeLivewire(ProductSearch::class);
+    }
+
+    public function test_guest_is_redirected_to_login(): void
+    {
+        $response = $this->get(route('products.index'));
+
+        $response->assertRedirect(route('login'));
+    }
+
+    public function test_search_shows_python_results_in_the_returned_order(): void
+    {
+        Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([
+            $this->pythonProduct('8711111111111', 'Yoghurt naturel', total: 82),
+            $this->pythonProduct('8722222222222', 'Yoghurt aardbei', total: 41),
+            $this->pythonProduct('8733333333333', 'Yoghurt drank', total: null),
+        ])]);
+
+        $component = Livewire::test(ProductSearch::class)
+            ->set('form.searchTerm', 'yoghurt')
+            ->call('search');
+
+        $component
+            ->assertSet('error', null)
+            ->assertSeeTextInOrder(['Yoghurt naturel', 'Yoghurt aardbei', 'Yoghurt drank'])
+            ->assertSeeText('Goed')
+            ->assertSeeText('Matig')
+            ->assertSeeText('Geen score');
+        Http::assertSent(fn (Request $request): bool => $request->url() === self::PYTHON_URL.'/products/search?q=yoghurt');
+    }
+
+    public function test_search_without_results_shows_empty_message(): void
+    {
+        Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([])]);
+
+        $component = Livewire::test(ProductSearch::class)
+            ->set('form.searchTerm', 'onbekendproduct')
+            ->call('search');
+
+        $component->assertSet('products', [])->assertSeeText('Geen producten gevonden.');
+    }
+
+    public function test_too_short_search_term_is_rejected_without_calling_python(): void
+    {
+        Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([])]);
+
+        $component = Livewire::test(ProductSearch::class)
+            ->set('form.searchTerm', 'y')
+            ->call('search');
+
+        $component->assertHasErrors(['form.searchTerm' => 'min'])->assertSet('products', null);
+        Http::assertNothingSent();
+    }
+
+    public function test_python_error_shows_unavailable_message_and_reports_it(): void
+    {
+        Exceptions::fake();
+        Http::fake([self::PYTHON_URL.'/products/search*' => Http::response('Internal Server Error', 500)]);
+
+        $component = Livewire::test(ProductSearch::class)
+            ->set('form.searchTerm', 'yoghurt')
+            ->call('search');
+
+        $component->assertSet('error', 'De producten konden niet worden opgehaald. Probeer het later opnieuw.');
+        Exceptions::assertReported(PythonServiceException::class);
+    }
+
+    /**
+     * Mirrors one result of the Python `/products/search` endpoint.
+     *
+     * @return array<string, mixed>
+     */
+    private function pythonProduct(string $barcode, string $name, ?int $total): array
+    {
+        return [
+            'code' => $barcode,
+            'product_name' => $name,
+            'categories_tags' => ['en:yogurts'],
+            'nutriments' => [
+                'energy-kcal_100g' => 60.0,
+                'proteins_100g' => 4.0,
+                'carbohydrates_100g' => 5.0,
+                'fat_100g' => 3.0,
+                'sugars_100g' => 5.0,
+                'salt_100g' => 0.1,
+            ],
+            'estimated_fields' => [],
+            'prep_score' => [
+                'version' => '1.0',
+                'status' => $total === null ? 'insufficient_data' : 'ok',
+                'total' => $total,
+                'based_on_estimates' => false,
+                'health' => ['score' => $total, 'factors' => []],
+                'price' => ['status' => 'not_used', 'score' => null],
+            ],
+        ];
+    }
+}

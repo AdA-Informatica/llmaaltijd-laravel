@@ -35,6 +35,7 @@ final class Meal extends Model
             'servings' => 'integer',
             'prep_day' => PrepDay::class,
             'products' => 'array',
+            'nutriments' => 'array',
         ];
     }
 }

@@ -48,10 +48,9 @@
                         </div>
                     </div>
 
-                    <x-nutriments-total></x-nutriments-total>
+                    <x-nutriments-total :nutriments="$meal->nutriments ?? []" />
 
                     <div class="mt-6 flex flex-wrap gap-2 border-t border-slate-200 pt-5">
-                    <div class="mt-5 flex flex-wrap gap-2 border-t border-slate-200 pt-5">
                         @foreach ($meal->products ?? [] as $ingredient)
                             <label for="ingredient" class="bg-[#fbfaf7] p-3 rounded-2xl text-sm font-sans">{{ $ingredient['name'] }} <span class="text-gray-400 text-sm">{{ $ingredient['amount'] }}{{ $ingredient['unit'] }}</span></label>
                         @endforeach

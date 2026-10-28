@@ -78,7 +78,7 @@
         </template>
     </fieldset>
 
-    <x-nutriments-total></x-nutriments-total>
+    <x-nutriments-total :interactive="true" :nutriments="$meal->nutriments ?? []" />
 
     <x-bladewind::divider spacing="small" />
     <div class="flex flex-col gap-3 sm:flex-row">

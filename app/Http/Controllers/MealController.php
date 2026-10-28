@@ -47,6 +47,8 @@ final readonly class MealController
     {
         $attributes = $this->mealAttributes($request);
         $attributes['products'] = $this->ownedMealProducts($request, $attributes['products']);
+        $attributes['nutriments'] = $this->totalNutriments($attributes['products']);
+        $attributes['products'] = $this->mealProductSnapshots($attributes['products']);
 
         $meal = $request->user()
             ->meals()
@@ -78,6 +80,8 @@ final readonly class MealController
 
         $attributes = $this->mealAttributes($request);
         $attributes['products'] = $this->ownedMealProducts($request, $attributes['products']);
+        $attributes['nutriments'] = $this->totalNutriments($attributes['products']);
+        $attributes['products'] = $this->mealProductSnapshots($attributes['products']);
 
         $meal->update($attributes);
 
@@ -124,7 +128,7 @@ final readonly class MealController
 
     /**
      * @param  list<array{product_id: string, name: string, amount: float, unit: string}>  $products
-     * @return list<array{product_id: string, name: string, amount: float, unit: string}>
+     * @return list<array{product_id: string, name: string, amount: float, unit: string, nutrients: array<string, array{value: float|null, unit: string, estimated: bool}>}>
      */
     private function ownedMealProducts(SaveMealRequest $request, array $products): array
     {
@@ -144,6 +148,47 @@ final readonly class MealController
             }
 
             $products[$index]['name'] = $catalogProduct->name;
+            $products[$index]['nutrients'] = $catalogProduct->nutrients ?? [];
+        }
+
+        return $products;
+    }
+
+    /**
+     * @param  list<array{amount: float, nutrients?: array<string, array{value: float|null, unit: string, estimated: bool}>}>  $products
+     * @return array<string, array{value: float|null, unit: string, estimated: bool}>
+     */
+    private function totalNutriments(array $products): array
+    {
+        $totals = [];
+
+        foreach ($products as $product) {
+            foreach ($product['nutrients'] ?? [] as $name => $nutrient) {
+                $totals[$name] ??= [
+                    'value' => null,
+                    'unit' => $nutrient['unit'],
+                    'estimated' => false,
+                ];
+
+                $totals[$name]['estimated'] = $totals[$name]['estimated'] || $nutrient['estimated'];
+
+                if ($nutrient['value'] !== null) {
+                    $totals[$name]['value'] = ($totals[$name]['value'] ?? 0) + ($nutrient['value'] * $product['amount'] / 100);
+                }
+            }
+        }
+
+        return $totals;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $products
+     * @return list<array<string, mixed>>
+     */
+    private function mealProductSnapshots(array $products): array
+    {
+        foreach ($products as &$product) {
+            unset($product['nutrients']);
         }
 
         return $products;

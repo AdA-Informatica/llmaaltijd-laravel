@@ -109,6 +109,8 @@
                     </div>
                 </div>
 
+                <x-nutriments-total :interactive="true" />
+
                 <template data-ingredient-template>
                     <div data-ingredient-row class="flex flex-wrap gap-3 items-start">
                         <div class="flex w-full min-w-0 items-start gap-2 min-[576px]:flex-1">

@@ -1,0 +1,15 @@
+<div>
+    @if ($product !== null)
+        <div class="mb-6">
+            <h1 class="text-3xl font-bold tracking-tight">{{ $product['name'] ?? __('ui.scanner.unnamed_product') }}</h1>
+            <p class="mt-1 text-sm text-slate-500">{{ __('ui.scanner.barcode', ['barcode' => $product['barcode']]) }}</p>
+        </div>
+
+        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <x-prep-score :prep-score="$product['prep_score']" />
+            <x-nutrition-card :nutrients="$product['nutrients']" />
+        </div>
+    @else
+        <x-bladewind::alert type="error" :show_close_icon="false">{{ $error }}</x-bladewind::alert>
+    @endif
+</div>

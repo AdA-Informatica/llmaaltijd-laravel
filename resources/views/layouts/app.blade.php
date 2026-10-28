@@ -25,7 +25,7 @@
 
                     <a href="{{ route('home.index') }}" class="hidden text-xl font-bold tracking-tight text-slate-900 lg:block">{{ config('app.name') }}</a>
 
-                    <nav class="grid h-full w-full grid-cols-4 lg:flex lg:w-auto lg:items-center lg:gap-1" aria-label="{{ __('ui.nav.label') }}">
+                    <nav class="grid h-full w-full grid-cols-5 lg:flex lg:w-auto lg:items-center lg:gap-1" aria-label="{{ __('ui.nav.label') }}">
 
                         <a href="{{ route('home.index') }}"
                            @if (request()->routeIs('home.*')) aria-current="page" @endif
@@ -49,6 +49,18 @@
 
                             <x-bladewind::icon name="qr-code" :type="request()->routeIs('scanner.*') ? 'solid' : 'outline'" size="medium" />
                             <span>{{ __('ui.nav.scanner') }}</span>
+                        </a>
+
+                        <a href="{{ route('products.index') }}"
+                           @if (request()->routeIs('products.*')) aria-current="page" @endif
+                            @class([
+                                'relative flex h-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors after:absolute after:inset-x-3 after:bottom-0 after:hidden after:h-0.5 after:rounded-full lg:flex-row lg:gap-2 lg:px-3 lg:text-sm lg:after:block',
+                                'text-slate-900 lg:after:bg-slate-900' => request()->routeIs('products.*'),
+                                'text-slate-500 hover:text-slate-700 lg:after:bg-transparent lg:hover:text-slate-900' => ! request()->routeIs('products.*'),
+                            ])>
+
+                            <x-bladewind::icon name="magnifying-glass" :type="request()->routeIs('products.*') ? 'solid' : 'outline'" size="medium" />
+                            <span>{{ __('ui.nav.products') }}</span>
                         </a>
 
                         <a href="{{ route('meals.index') }}"

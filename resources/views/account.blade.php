@@ -1,4 +1,4 @@
-@extends('Layouts.app', ['title' => __('ui.nav.account').' · '.config('app.name')])
+@extends('layouts.app', ['title' => __('ui.nav.account').' · '.config('app.name')])
 
 @section('content')
 

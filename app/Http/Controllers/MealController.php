@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Enums\PrepDay;
 use App\Http\Requests\SaveMealRequest;
 use App\Models\Meal;
 use App\Models\Product;
+use App\Services\MealNutrimentsCalculator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,29 +25,16 @@ final readonly class MealController
         ]);
     }
 
-    public function create(Request $request): View
+    public function create(): View
     {
-        $meal = new Meal([
-            'name' => '',
-            'servings' => null,
-            'prep_day' => null,
-            'products' => [
-                ['product_id' => '', 'name' => '', 'amount' => null, 'unit' => null],
-            ],
-        ]);
-
-        return view('meals.create', [
-            'meal' => $meal,
-            'prepDays' => PrepDay::options(),
-            'products' => $request->user()->products()->orderBy('name')->get(),
-        ]);
+        return view('meals.create');
     }
 
-    public function store(SaveMealRequest $request): RedirectResponse
+    public function store(SaveMealRequest $request, MealNutrimentsCalculator $calculator): RedirectResponse
     {
         $attributes = $this->mealAttributes($request);
         $attributes['products'] = $this->ownedMealProducts($request, $attributes['products']);
-        $attributes['nutriments'] = $this->totalNutriments($attributes['products']);
+        $attributes['nutriments'] = $calculator->total($attributes['products']);
         $attributes['products'] = $this->mealProductSnapshots($attributes['products']);
 
         $meal = $request->user()
@@ -67,12 +54,10 @@ final readonly class MealController
 
         return view('meals.edit', [
             'meal' => $meal,
-            'prepDays' => PrepDay::options(),
-            'products' => $request->user()->products()->orderBy('name')->get(),
         ]);
     }
 
-    public function update(SaveMealRequest $request, Meal $meal): RedirectResponse
+    public function update(SaveMealRequest $request, Meal $meal, MealNutrimentsCalculator $calculator): RedirectResponse
     {
         $meal = $request->user()
             ->meals()
@@ -80,7 +65,7 @@ final readonly class MealController
 
         $attributes = $this->mealAttributes($request);
         $attributes['products'] = $this->ownedMealProducts($request, $attributes['products']);
-        $attributes['nutriments'] = $this->totalNutriments($attributes['products']);
+        $attributes['nutriments'] = $calculator->total($attributes['products']);
         $attributes['products'] = $this->mealProductSnapshots($attributes['products']);
 
         $meal->update($attributes);
@@ -152,33 +137,6 @@ final readonly class MealController
         }
 
         return $products;
-    }
-
-    /**
-     * @param  list<array{amount: float, nutrients?: array<string, array{value: float|null, unit: string, estimated: bool}>}>  $products
-     * @return array<string, array{value: float|null, unit: string, estimated: bool}>
-     */
-    private function totalNutriments(array $products): array
-    {
-        $totals = [];
-
-        foreach ($products as $product) {
-            foreach ($product['nutrients'] ?? [] as $name => $nutrient) {
-                $totals[$name] ??= [
-                    'value' => null,
-                    'unit' => $nutrient['unit'],
-                    'estimated' => false,
-                ];
-
-                $totals[$name]['estimated'] = $totals[$name]['estimated'] || $nutrient['estimated'];
-
-                if ($nutrient['value'] !== null) {
-                    $totals[$name]['value'] = ($totals[$name]['value'] ?? 0) + ($nutrient['value'] * $product['amount'] / 100);
-                }
-            }
-        }
-
-        return $totals;
     }
 
     /**

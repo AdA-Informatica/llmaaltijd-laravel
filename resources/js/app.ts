@@ -33,7 +33,6 @@ if (mealForm !== null) {
     /** Displays all catalog data for the selected product in a row. */
     const updateProductDetails = (row: HTMLElement): void => {
         const select = row.querySelector<HTMLSelectElement>('select[name^="ingredient_product_id_"]');
-        const quantityInput = row.querySelector<HTMLInputElement>('input[name^="ingredient_quantity_"]');
         const panel = row.querySelector<HTMLElement>('[data-product-details]');
         const option = select?.selectedOptions.item(0);
         const rawInfo = option?.dataset.productInfo;
@@ -77,9 +76,6 @@ if (mealForm !== null) {
         panel.append(novaBadge);
 
         const nutrients = product.nutrients ?? {};
-        const amount = quantityInput?.value.trim() ?? '';
-        const quantity = amount === '' ? null : Number(amount);
-
         for (const [name, nutrient] of Object.entries(nutrients)) {
             const tile = document.createElement('div');
             tile.className = 'min-w-0 flex-1 rounded-xl border border-slate-100 max-[575px]:basis-[30%] max-[575px]:flex-none bg-white px-1.5 py-2 text-center';
@@ -90,12 +86,7 @@ if (mealForm !== null) {
 
             const nutrientValue = document.createElement('p');
             nutrientValue.className = 'mt-1 whitespace-nowrap text-xs font-semibold text-slate-900';
-            const calculatedValue = nutrient.value !== null && quantity !== null && Number.isFinite(quantity)
-                ? (nutrient.value / 100) * quantity
-                : null;
-            nutrientValue.textContent = calculatedValue === null
-                ? '-'
-                : `${calculatedValue.toLocaleString('nl-NL', { maximumFractionDigits: 2 })} ${nutrient.unit}`;
+            nutrientValue.textContent = nutrient.value === null ? '-' : `${nutrient.value} ${nutrient.unit}`;
             tile.append(nutrientName, nutrientValue);
 
             if (nutrient.estimated) {
@@ -113,49 +104,6 @@ if (mealForm !== null) {
     const rows = (): HTMLElement[] => [
         ...ingredientList.querySelectorAll<HTMLElement>('[data-ingredient-row]'),
     ];
-
-    /** Recalculates the shared total panel from all selected ingredient amounts. */
-    const updateTotalNutriments = (): void => {
-        const totals = new Map<string, { value: number|null; unit: string; estimated: boolean }>();
-
-        rows().forEach((row) => {
-            const select = row.querySelector<HTMLSelectElement>('select[name^="ingredient_product_id_"]');
-            const quantityInput = row.querySelector<HTMLInputElement>('input[name^="ingredient_quantity_"]');
-            const rawInfo = select?.selectedOptions.item(0)?.dataset.productInfo;
-            const amountText = quantityInput?.value.trim() ?? '';
-            const amount = amountText === '' ? null : Number(amountText);
-
-            if (rawInfo === undefined || rawInfo === '' || amount === null || !Number.isFinite(amount)) {
-                return;
-            }
-
-            const product = JSON.parse(rawInfo) as {
-                nutrients?: Record<string, { value: number|null; unit: string; estimated: boolean }>;
-            };
-
-            Object.entries(product.nutrients ?? {}).forEach(([name, nutrient]) => {
-                const total = totals.get(name) ?? { value: null, unit: nutrient.unit, estimated: false };
-                total.estimated ||= nutrient.estimated;
-
-                if (nutrient.value !== null) {
-                    total.value = (total.value ?? 0) + (nutrient.value / 100) * amount;
-                }
-
-                totals.set(name, total);
-            });
-        });
-
-        mealForm.querySelectorAll<HTMLElement>('[data-total-nutriment-value]').forEach((valueElement) => {
-            const name = valueElement.dataset.totalNutrimentValue ?? '';
-            const total = totals.get(name);
-            valueElement.textContent = total?.value === null || total === undefined
-                ? '—'
-                : `${total.value.toLocaleString('nl-NL', { maximumFractionDigits: 2 })} ${total.unit}`;
-
-            const estimateElement = mealForm.querySelector<HTMLElement>(`[data-total-nutriment-estimated="${name}"]`);
-            estimateElement?.classList.toggle('hidden', !total?.estimated);
-        });
-    };
 
     /**
      * Aligns every row's field names, IDs and labels with its current position.
@@ -192,7 +140,6 @@ if (mealForm !== null) {
         });
 
         rows().forEach(updateProductDetails);
-        updateTotalNutriments();
 
         const onlyRow = rows().length === 1;
 
@@ -236,16 +183,6 @@ if (mealForm !== null) {
             const row = event.target.closest<HTMLElement>('[data-ingredient-row]');
             if (row !== null) {
                 updateProductDetails(row);
-                updateTotalNutriments();
-            }
-        }
-    });
-    ingredientList.addEventListener('input', (event: Event) => {
-        if (event.target instanceof HTMLInputElement && event.target.name.startsWith('ingredient_quantity_')) {
-            const row = event.target.closest<HTMLElement>('[data-ingredient-row]');
-            if (row !== null) {
-                updateProductDetails(row);
-                updateTotalNutriments();
             }
         }
     });

@@ -127,14 +127,59 @@ final class ScannerProductTest extends TestCase
             ->assertSeeText('Scan een barcode om de voedingswaarden te zien.');
     }
 
+    public function test_known_nova_group_is_shown_without_estimate_label(): void
+    {
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct(
+            estimatedFields: [],
+            extra: ['nova_group' => 4],
+        ))]);
+
+        $component = Livewire::test(ScannerProduct::class)->call('lookupProduct', self::BARCODE);
+
+        $component
+            ->assertSet('product.nova', ['group' => 4, 'estimated' => false])
+            ->assertSeeText('Groep 4 · Ultrabewerkt')
+            ->assertDontSeeText('Geschat');
+    }
+
+    public function test_estimated_nova_group_is_marked_as_estimated(): void
+    {
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct(
+            estimatedFields: ['nova_group'],
+            extra: ['nova_group' => 1],
+        ))]);
+
+        $component = Livewire::test(ScannerProduct::class)->call('lookupProduct', self::BARCODE);
+
+        $component
+            ->assertSet('product.nova', ['group' => 1, 'estimated' => true])
+            ->assertSeeText('Groep 1 · Onbewerkt')
+            ->assertSeeText('Deze groep ontbreekt in Open Food Facts en is voorspeld door ons model.');
+    }
+
+    public function test_missing_or_invalid_nova_group_shows_unknown(): void
+    {
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct(
+            estimatedFields: ['nova_group'],
+            extra: ['nova_group' => 7],
+        ))]);
+
+        $component = Livewire::test(ScannerProduct::class)->call('lookupProduct', self::BARCODE);
+
+        $component
+            ->assertSet('product.nova', ['group' => null, 'estimated' => false])
+            ->assertSeeText('De NOVA-groep van dit product is niet bekend.');
+    }
+
     /**
      * Mirrors the response of the Python `/barcode` endpoint.
      *
      * @param  array<string, float|null>  $nutriments  Overrides for the default nutriments.
      * @param  list<string>  $estimatedFields  Open Food Facts keys estimated by the model.
+     * @param  array<string, mixed>  $extra  Extra top-level fields, such as `nova_group`.
      * @return array<string, mixed>
      */
-    private function pythonProduct(array $nutriments = [], array $estimatedFields = ['proteins_100g']): array
+    private function pythonProduct(array $nutriments = [], array $estimatedFields = ['proteins_100g'], array $extra = []): array
     {
         return [
             'code' => self::BARCODE,
@@ -153,6 +198,7 @@ final class ScannerProductTest extends TestCase
                 ...$nutriments,
             ],
             'estimated_fields' => $estimatedFields,
+            ...$extra,
         ];
     }
 }

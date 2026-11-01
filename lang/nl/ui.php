@@ -123,6 +123,31 @@ return [
         ],
         'scan_again' => 'Opnieuw scannen',
     ],
+    'nova' => [
+        'title' => 'NOVA-groep',
+        'intro' => 'Hoe sterk dit product bewerkt is, van 1 (onbewerkt) tot 4 (ultrabewerkt).',
+        'group' => 'Groep :group',
+        'unknown' => 'De NOVA-groep van dit product is niet bekend.',
+        'estimated_hint' => 'Deze groep ontbreekt in Open Food Facts en is voorspeld door ons model.',
+        'groups' => [
+            1 => [
+                'label' => 'Onbewerkt',
+                'description' => 'Onbewerkt of minimaal bewerkt, zoals groente, fruit, melk of eieren.',
+            ],
+            2 => [
+                'label' => 'Bewerkt ingrediënt',
+                'description' => 'Bewerkte ingrediënten voor de keuken, zoals olie, boter, suiker of zout.',
+            ],
+            3 => [
+                'label' => 'Bewerkt',
+                'description' => 'Bewerkte producten, zoals kaas, brood of groente uit blik.',
+            ],
+            4 => [
+                'label' => 'Ultrabewerkt',
+                'description' => 'Ultrabewerkte producten, zoals frisdrank, snoep of kant-en-klaarmaaltijden.',
+            ],
+        ],
+    ],
     'products' => [
         'title' => 'Producten',
         'intro' => 'Zoek een product en vergelijk de Prep-score.',

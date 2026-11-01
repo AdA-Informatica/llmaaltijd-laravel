@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\NovaGroup;
 use Illuminate\Container\Attributes\Config;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -14,10 +15,12 @@ use Illuminate\Support\Facades\Http;
  * never talks to Python or Open Food Facts directly.
  *
  * @phpstan-type Nutrient array{value: float|null, unit: string, estimated: bool}
+ * @phpstan-type Nova array{group: int|null, estimated: bool}
  * @phpstan-type ScannedProduct array{
  *     barcode: string,
  *     name: string|null,
- *     nutrients: array<string, Nutrient>
+ *     nutrients: array<string, Nutrient>,
+ *     nova: Nova
  * }
  * @phpstan-type PrepScoreFactor array{key: string, value: float|null, score: int, weight: int, estimated: bool}
  * @phpstan-type PrepScore array{
@@ -49,6 +52,12 @@ final readonly class PythonService
         'sugars' => ['key' => 'sugars_100g', 'unit' => 'g'],
         'salt' => ['key' => 'salt_100g', 'unit' => 'g'],
     ];
+
+    /**
+     * Open Food Facts key of the NOVA group. Python lists the same key in
+     * `estimated_fields` when the group was predicted instead of known.
+     */
+    private const NOVA_GROUP_KEY = 'nova_group';
 
     public function __construct(
         #[Config('services.python_api.url')]
@@ -189,6 +198,25 @@ final readonly class PythonService
             'barcode' => (string) $product['code'],
             'name' => $name === '' ? null : $name,
             'nutrients' => $nutrients,
+            'nova' => $this->toNova($product[self::NOVA_GROUP_KEY] ?? null, $estimatedFields),
+        ];
+    }
+
+    /**
+     * Reads the NOVA group. Anything outside the known groups is treated as
+     * unknown, so the interface never shows a group that does not exist.
+     *
+     * @param  mixed  $value  `nova_group` from the Python response.
+     * @param  array<mixed>  $estimatedFields  Keys Python estimated.
+     * @return array{group: int|null, estimated: bool}
+     */
+    private function toNova(mixed $value, array $estimatedFields): array
+    {
+        $group = is_numeric($value) ? NovaGroup::tryFrom((int) $value) : null;
+
+        return [
+            'group' => $group?->value,
+            'estimated' => $group !== null && in_array(self::NOVA_GROUP_KEY, $estimatedFields, true),
         ];
     }
 

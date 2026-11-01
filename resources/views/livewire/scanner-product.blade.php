@@ -16,6 +16,10 @@
             </div>
 
             <x-nutrition-card :nutrients="$product['nutrients']" />
+
+            <div class="mt-4">
+                <x-nova-badge :nova="$product['nova']" />
+            </div>
         @elseif ($error !== null)
             <x-bladewind::alert type="error" :show_close_icon="false">{{ $error }}</x-bladewind::alert>
         @else

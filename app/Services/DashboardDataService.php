@@ -5,30 +5,31 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\PrepDay;
-use App\Models\Meal;
 use App\Models\User;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 
 final class DashboardDataService
 {
-
     public function buildFor(User $user): array
     {
         $userMeals = $user->meals()->get();
 
         $hour = now()->hour;
 
-        $greeting = match(true) {
+        $greeting = match (true) {
             $hour >= 6 && $hour < 12 => 'Goedemorgen',
             $hour >= 12 && $hour < 18 => 'Goedemiddag',
             $hour >= 18 && $hour < 24 => 'Goedeavond',
             default => 'Goedenacht'
         };
 
-        $plannedMeals = $userMeals
-            ->filter(fn (Meal $meal): bool => $meal->prep_day instanceof PrepDay);
-
+        $week = $user->weekMenus()
+            ->where('week_start', now()->startOfWeek(CarbonInterface::MONDAY)->toDateString())
+            ->first();
+        $plannedMeals = collect($week?->entries ?? []);
         $mealsByDay = $plannedMeals->groupBy(
-            fn (Meal $meal): string => $meal->prep_day->value
+            fn (array $entry): string => CarbonImmutable::parse($entry['date'])->format('l')
         );
 
         $recentMeals = $userMeals
@@ -38,8 +39,8 @@ final class DashboardDataService
 
         $uniqueIngredientCount = $plannedMeals
             ->flatMap(
-                fn (Meal $meal): array => array_column(
-                    $meal->ingredients ?? [],
+                fn (array $entry): array => array_column(
+                    $entry['ingredients'],
                     'label'
                 ),
             )
@@ -55,8 +56,7 @@ final class DashboardDataService
             'prepDays' => PrepDay::cases(),
             'plannedMealCount' => $plannedMeals->count(),
             'totalServings' => (int) $plannedMeals->sum('servings'),
-            'uniqueIngredientCount' => $uniqueIngredientCount
+            'uniqueIngredientCount' => $uniqueIngredientCount,
         ];
     }
-
 }

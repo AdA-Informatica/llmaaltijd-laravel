@@ -29,6 +29,7 @@ if (mealForm !== null) {
     const ingredientList = requiredElement<HTMLElement>(mealForm, '[data-ingredient-list]');
     const ingredientTemplate = requiredElement<HTMLTemplateElement>(mealForm, '[data-ingredient-template]');
     const addIngredient = requiredElement<HTMLButtonElement>(mealForm, '[data-add-ingredient]');
+    const saveMeal = mealForm.querySelector<HTMLButtonElement>('[data-save-meal]');
 
     /** Returns the current ingredient rows in their visual order. */
     const rows = (): HTMLElement[] => [
@@ -37,7 +38,6 @@ if (mealForm !== null) {
 
     /**
      * Aligns every row's field names, IDs and labels with its current position.
-     * It also prevents the final remaining ingredient from being removed.
      */
     const reindexRows = (): void => {
         rows().forEach((row, index) => {
@@ -64,23 +64,25 @@ if (mealForm !== null) {
             row.querySelectorAll<HTMLLabelElement>('label[for]').forEach((label) => {
                 label.htmlFor = label.htmlFor.replace(
                     /ingredient_(label|quantity|unit)_.*/,
-                    (match) => match.replace(/_.*/, `_${index}`),
+                    `ingredient_$1_${index}`,
                 );
+
+                if (label.dataset.bwFocuses !== undefined) {
+                    label.dataset.bwFocuses = label.htmlFor;
+                }
             });
         });
 
-        const onlyRow = rows().length === 1;
-
-        rows().forEach((row) => {
-            requiredElement<HTMLButtonElement>(
-                row,
-                '[data-remove-ingredient]',
-            ).disabled = onlyRow;
-        });
+        if (saveMeal !== null) {
+            const isEmpty = rows().length === 0;
+            saveMeal.disabled = isEmpty;
+            saveMeal.classList.toggle('disabled', isEmpty);
+            saveMeal.classList.toggle('cursor-pointer', !isEmpty);
+        }
     };
 
     /**
-     * Removes the clicked ingredient row while preserving at least one row.
+     * Removes the clicked ingredient row, including the final remaining row.
      *
      * @param event Click delegated from the ingredient list.
      */
@@ -91,7 +93,7 @@ if (mealForm !== null) {
 
         const removeButton = event.target.closest<HTMLButtonElement>('[data-remove-ingredient]');
 
-        if (removeButton === null || rows().length === 1) {
+        if (removeButton === null) {
             return;
         }
 

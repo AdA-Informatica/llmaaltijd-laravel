@@ -3,6 +3,23 @@
 declare(strict_types=1);
 
 return [
+    'week_menus' => [
+        'created' => 'Weekmenu opgeslagen.',
+        'updated' => 'Weekmenu bijgewerkt.',
+        'validation' => [
+            'week_required' => 'Kies de startdatum van je weekmenu.',
+            'week_invalid' => 'Kies een geldige startdatum.',
+            'monday' => 'Een weekmenu begint op maandag.',
+            'duplicate' => 'Je hebt al een weekmenu voor deze week. Bewerk het bestaande weekmenu.',
+            'prep_required' => 'Kies een voorbereidingsdatum.',
+            'prep_invalid' => 'Kies een geldige voorbereidingsdatum.',
+            'meals_required' => 'Plan minimaal één maaltijd.',
+            'day_invalid' => 'Kies een dag binnen de geselecteerde week.',
+            'day_duplicate' => 'Plan maximaal één maaltijd per dag.',
+            'meal_unavailable' => 'Kies een beschikbare maaltijd uit je eigen verzameling.',
+            'servings' => 'Kies een heel aantal porties tussen 1 en 50.',
+        ],
+    ],
     'meals' => [
         'created' => 'Maaltijd aangemaakt.',
         'updated' => 'Maaltijd bijgewerkt.',
@@ -34,6 +51,6 @@ return [
     ],
 
     'authentication' => [
-        'invalid_credentials' => 'De combinatie van het e-mailadres en wachtwoord klopt niet.'
-    ]
+        'invalid_credentials' => 'De combinatie van het e-mailadres en wachtwoord klopt niet.',
+    ],
 ];

@@ -1,86 +1,44 @@
-<form action="{{ $action }}" method="POST" class="space-y-7" data-meal-form>
+<form action="{{ $action }}" method="POST" class="space-y-6" data-meal-form>
     @csrf
     @if ($method !== 'POST')
         @method($method)
     @endif
 
     @if ($errors->any())
-        <x-bladewind::alert type="error" :show_close_icon="false">{{ __('ui.meal_form.error') }}</x-bladewind::alert>
+        <x-bladewind::alert type="error" :show_close_icon="false">
+            <p class="font-semibold">{{ __('ui.meals.not_saving_meal') }}</p>
+            <ul class="mt-2 list-inside list-disc">
+                @foreach ($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </x-bladewind::alert>
     @endif
 
-    <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <div class="sm:col-span-2">
-            <x-bladewind::input name="name" label="{{ __('ui.meal_form.name') }}" placeholder="{{ __('ui.meal_form.name_placeholder') }}" :selected_value="old('name', $meal->name)" maxlength="100" required="true" show_validation_error="true" />
+    <x-bladewind::card radius="xl" :has_shadow="false" :has_border="false" padding="p-4 sm:p-8" class="min-w-0 border border-slate-200 bg-white">
+        <div>
+            <x-bladewind::input name="name" :label="__('ui.meal_form.name')" :placeholder="__('ui.meal_form.name_placeholder')" :selected_value="old('name', $meal->name)" maxlength="100" required="true" :add_clearing="false" />
         </div>
-        <x-bladewind::input name="servings" label="{{ __('ui.meal_form.servings') }}" :selected_value="old('servings', $meal->servings)" numeric="true" min="1" max="50" required="true" show_validation_error="true" />
-        <div class="[&_.bw-select-item]:text-slate-900 [&_.bw-select-item:hover]:text-white [&_.display-area]:text-slate-900">
-            <x-bladewind::select name="prep_day_select" data="manual" data_serialize_as="prep_day" label="{{ __('ui.meal_form.prep_day') }}" :selected_value="old('prep_day', $meal->prep_day?->value)" required="true" show_validation_error="true">
-                @foreach ($prepDays as $day => $label)
-                    <x-bladewind::select.item value="{{ $day }}" label="{{ $label }}" />
+
+        <section class="mt-6 sm:mt-8">
+            <div class="flex sm:justify-end">
+                <x-bladewind::button type="secondary" outline="true" icon="plus" size="small" radius="medium" :uppercasing="false" class="w-full shrink-0 sm:w-auto [&_svg]:text-slate-600!" data-add-ingredient>{{ __('ui.meal_form.add_ingredient') }}</x-bladewind::button>
+            </div>
+
+            <div class="mt-6 space-y-3" data-ingredient-list>
+                @foreach (old('ingredients', $meal->ingredients) as $index => $ingredient)
+                    <x-meal-ingredient-row :index="$index" :ingredient="$ingredient" />
                 @endforeach
-            </x-bladewind::select>
+            </div>
+
+            <template data-ingredient-template>
+                <x-meal-ingredient-row index="__INDEX__" />
+            </template>
+        </section>
+
+        <div class="mt-6 grid grid-cols-2 gap-3 sm:mt-8 sm:flex sm:justify-end">
+            <x-bladewind::button tag="a" :href="route('meals.index')" type="secondary" outline="true" icon="x-mark" size="small" radius="medium" :uppercasing="false" class="inline-flex! min-h-11 min-w-0 items-center justify-center gap-2 [&>svg]:m-0! [&>span]:grow-0 [&_svg]:text-slate-600!">{{ __('ui.common.cancel') }}</x-bladewind::button>
+            <x-bladewind::button can_submit="true" icon="check" size="small" radius="medium" :uppercasing="false" :disabled="count(old('ingredients', $meal->ingredients)) === 0" class="inline-flex! min-h-11 min-w-0 items-center justify-center gap-2 [&>svg]:m-0! [&>span]:grow-0" data-save-meal :aria-label="$submitLabel">{{ __('ui.common.save') }}</x-bladewind::button>
         </div>
-    </div>
-
-    <fieldset>
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <legend class="text-lg font-bold">{{ __('ui.meal_form.ingredients') }}</legend>
-            <x-bladewind::button class="w-full sm:w-auto" type="secondary" data-add-ingredient icon="plus" size="small" radius="medium" uppercasing="false">{{ __('ui.meal_form.add_ingredient') }}</x-bladewind::button>
-        </div>
-
-        <div class="mt-4 space-y-3" data-ingredient-list>
-            @foreach (old('ingredients', $meal->ingredients) as $index => $ingredient)
-                <x-bladewind::card compact="true" :has_shadow="false" data-ingredient-row>
-                    <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_140px_150px_auto]">
-                        <div class="sm:col-span-2 lg:col-span-1">
-                            <x-bladewind::input name="ingredient_label_{{ $index }}" label="{{ __('ui.meal_form.ingredient') }}" :selected_value="$ingredient['label'] ?? ''" placeholder="{{ __('ui.meal_form.ingredient_placeholder') }}" autocomplete="off" required="true" :add_clearing="false" />
-                        </div>
-                        <div>
-                            <x-bladewind::input name="ingredient_quantity_{{ $index }}" label="{{ __('ui.meal_form.quantity') }}" :selected_value="$ingredient['quantity'] ?? null" numeric="true" required="true" :add_clearing="false" />
-                        </div>
-                        <div class="pb-1">
-                            <span class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ __('ui.meal_form.unit') }}</span>
-                            <div class="flex gap-2">
-                                @foreach (['g', 'ml'] as $unit)
-                                    <x-bladewind::radio name="ingredient_unit_{{ $index }}" value="{{ $unit }}" label="{{ $unit }}" :checked="($ingredient['unit'] ?? null) === $unit" :add_clearing="false" />
-                                @endforeach
-                            </div>
-                        </div>
-                        <div class="sm:col-span-2 lg:col-span-1">
-                            <x-bladewind::button class="w-full lg:w-auto" type="secondary" color="red" outline="true" data-remove-ingredient icon="trash" size="small" radius="medium" uppercasing="false">{{ __('ui.common.delete') }}</x-bladewind::button>
-                        </div>
-                    </div>
-                </x-bladewind::card>
-            @endforeach
-        </div>
-
-        <template data-ingredient-template>
-            <x-bladewind::card compact="true" :has_shadow="false" data-ingredient-row>
-                <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_140px_150px_auto]">
-                    <div class="sm:col-span-2 lg:col-span-1">
-                        <x-bladewind::input name="ingredient_label___INDEX__" label="{{ __('ui.meal_form.ingredient') }}" placeholder="{{ __('ui.meal_form.ingredient_placeholder') }}" autocomplete="off" required="true" :add_clearing="false" />
-                    </div>
-                    <div>
-                        <x-bladewind::input name="ingredient_quantity___INDEX__" label="{{ __('ui.meal_form.quantity') }}" numeric="true" required="true" :add_clearing="false" />
-                    </div>
-                    <div class="pb-1">
-                        <span class="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">{{ __('ui.meal_form.unit') }}</span>
-                        <div class="flex gap-2">
-                            <x-bladewind::radio name="ingredient_unit___INDEX__" value="g" label="g" :add_clearing="false" />
-                            <x-bladewind::radio name="ingredient_unit___INDEX__" value="ml" label="ml" :add_clearing="false" />
-                        </div>
-                    </div>
-                    <div class="sm:col-span-2 lg:col-span-1">
-                        <x-bladewind::button class="w-full lg:w-auto" type="secondary" color="red" outline="true" data-remove-ingredient icon="trash" size="small" radius="medium" uppercasing="false">{{ __('ui.common.delete') }}</x-bladewind::button>
-                    </div>
-                </div>
-            </x-bladewind::card>
-        </template>
-    </fieldset>
-
-    <x-bladewind::divider spacing="small" />
-    <div class="flex flex-col gap-3 sm:flex-row">
-        <x-bladewind::button class="w-full sm:w-auto" can_submit="true" type="secondary" icon="check" radius="medium" uppercasing="false">{{ $submitLabel }}</x-bladewind::button>
-        <x-bladewind::button class="w-full sm:w-auto" tag="a" href="{{ route('meals.index') }}" type="secondary" icon="arrow-left" radius="medium" uppercasing="false">{{ __('ui.common.cancel') }}</x-bladewind::button>
-    </div>
+    </x-bladewind::card>
 </form>

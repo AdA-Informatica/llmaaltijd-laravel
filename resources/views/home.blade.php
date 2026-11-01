@@ -102,7 +102,7 @@
                                             </svg>
                                         </div>
 
-                                        <p class="text-[#7b748e] font-medium">{{ $meal->name }}</p>
+                                        <p class="text-[#7b748e] font-medium">{{ $meal['name'] }}</p>
                                     </div>
 
                                 @empty

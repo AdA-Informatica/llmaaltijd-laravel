@@ -13,14 +13,9 @@ use Illuminate\Http\Request;
 
 final readonly class MealController
 {
-    public function index(Request $request): View
+    public function index(): View
     {
-        return view('meals.index', [
-            'meals' => $request->user()
-                ->meals()
-                ->latest('updated_at')
-                ->get()
-        ]);
+        return view('meals.index');
     }
 
     public function create(): View
@@ -28,13 +23,8 @@ final readonly class MealController
         return view('meals.create', [
             'meal' => new Meal([
                 'name' => '',
-                'servings' => null,
-                'prep_day' => null,
-                'ingredients' => [
-                    ['label' => '', 'quantity' => null, 'unit' => null],
-                ],
+                'ingredients' => [],
             ]),
-            'prepDays' => PrepDay::options(),
         ]);
     }
 
@@ -88,7 +78,7 @@ final readonly class MealController
     }
 
     /**
-     * @return array{name: string, servings: int, prep_day: string, ingredients: list<array{label: string, quantity: float, unit: string}>}
+     * @return array{name: string, servings: int, prep_day: string|null, ingredients: list<array{label: string, quantity: float, unit: string}>}
      */
     private function mealAttributes(SaveMealRequest $request): array
     {
@@ -96,8 +86,8 @@ final readonly class MealController
 
         return [
             'name' => trim($validated['name']),
-            'servings' => (int) $validated['servings'],
-            'prep_day' => $validated['prep_day'],
+            'servings' => (int) ($validated['servings'] ?? 1),
+            'prep_day' => $validated['prep_day'] ?? null,
             'ingredients' => collect($validated['ingredients'])
                 ->map(fn (array $ingredient): array => [
                     'label' => trim($ingredient['label']),

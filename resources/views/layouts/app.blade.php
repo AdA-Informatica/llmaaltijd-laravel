@@ -15,7 +15,7 @@
 
     </head>
 
-    <body class="pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <body class="pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0 @yield('body-class')">
         @bladewindScripts
 
         @if(!request()->routeIs('login') && !request()->routeIs('register'))

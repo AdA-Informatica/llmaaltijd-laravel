@@ -45,8 +45,8 @@ final class SaveMealRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100'],
-            'servings' => ['required', 'integer', 'min:1', 'max:50'],
-            'prep_day' => ['required', Rule::enum(PrepDay::class)],
+            'servings' => [Rule::excludeIf($this->routeIs('meals.store')), 'required', 'integer', 'min:1', 'max:50'],
+            'prep_day' => [Rule::excludeIf($this->routeIs('meals.store')), 'required', Rule::enum(PrepDay::class)],
             'ingredients' => ['required', 'array', 'min:1', 'max:20'],
             'ingredients.*.label' => ['required', 'string', 'max:100'],
             'ingredients.*.quantity' => ['required', 'numeric', 'min:1', 'max:10000'],

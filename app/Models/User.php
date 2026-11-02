@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Notifications\Notifiable;
 use MongoDB\Laravel\Auth\User as Authenticatable;
+use MongoDB\Laravel\Relations\BelongsToMany;
 
 #[Connection('mongodb')]
 #[Table('users')]
@@ -31,11 +32,15 @@ final class User extends Authenticatable
         return $rememberToken === null ? null : (string) $rememberToken;
     }
 
+    public function products(): BelongsToMany
+    {
+        return $this->belongsToMany(Product::class);
+    }
+
     public function meals(): HasMany
     {
         return $this->hasMany(Meal::class);
     }
-
 
     /**
      * Get the attributes that should be cast.
@@ -49,5 +54,4 @@ final class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
-
 }

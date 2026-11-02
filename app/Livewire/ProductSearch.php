@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Livewire;
 
 use App\Livewire\Forms\ProductSearchForm;
+use App\Models\User;
+use App\Services\ProductCatalogService;
 use App\Services\PythonService;
 use App\Services\PythonServiceException;
 use Illuminate\Contracts\View\View;
@@ -25,6 +27,9 @@ final class ProductSearch extends Component
 
     public ?string $error = null;
 
+    /** @var list<string> */
+    public array $savedBarcodes = [];
+
     public function search(PythonService $pythonService): void
     {
         $this->reset(['products', 'error']);
@@ -37,6 +42,31 @@ final class ProductSearch extends Component
             report($exception);
             $this->error = __('ui.products.errors.unavailable');
         }
+    }
+
+    public function addToCatalog(string $barcode, PythonService $pythonService, ProductCatalogService $catalog): void
+    {
+        $user = auth()->user();
+
+        abort_unless($user instanceof User, 403);
+
+        try {
+            $product = $pythonService->findProductWithPrepScore($barcode);
+        } catch (PythonServiceException $exception) {
+            report($exception);
+            $this->error = __('ui.products.errors.unavailable');
+
+            return;
+        }
+
+        if ($product === null) {
+            $this->error = __('ui.products.errors.not_found');
+
+            return;
+        }
+
+        $catalog->saveForUser($user, $product);
+        $this->savedBarcodes = array_values(array_unique([...$this->savedBarcodes, $product['barcode']]));
     }
 
     public function render(): View

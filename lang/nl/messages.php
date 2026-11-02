@@ -34,6 +34,6 @@ return [
     ],
 
     'authentication' => [
-        'invalid_credentials' => 'De combinatie van het e-mailadres en wachtwoord klopt niet.'
-    ]
+        'invalid_credentials' => 'De combinatie van het e-mailadres en wachtwoord klopt niet.',
+    ],
 ];

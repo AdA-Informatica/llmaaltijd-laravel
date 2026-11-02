@@ -16,6 +16,15 @@
             </div>
 
             <x-nutrition-card :nutrients="$product['nutrients']" />
+            <div class="mt-5">
+                @if ($saved)
+                    <p class="text-sm font-medium text-emerald-700" role="status">{{ __('ui.products.saved_to_catalog') }}</p>
+                @else
+                    <x-bladewind::button type="secondary" radius="medium" uppercasing="false" wire:click="saveToCatalog">
+                        {{ __('ui.products.save_to_catalog') }}
+                    </x-bladewind::button>
+                @endif
+            </div>
 
             <div class="mt-4">
                 <x-nova-badge :nova="$product['nova']" />

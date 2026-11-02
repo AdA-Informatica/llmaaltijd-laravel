@@ -19,6 +19,8 @@ use Illuminate\Support\Facades\Http;
  * @phpstan-type ScannedProduct array{
  *     barcode: string,
  *     name: string|null,
+ *     categories: list<string>,
+ *     ingredients_text: string|null,
  *     nutrients: array<string, Nutrient>,
  *     nova: Nova
  * }
@@ -32,6 +34,10 @@ use Illuminate\Support\Facades\Http;
  * @phpstan-type ScoredProduct array{
  *     barcode: string,
  *     name: string|null,
+ *     categories: list<string>,
+ *     ingredients_text: string|null,
+ *     nova_groups: int|null,
+ *     nova_estimated: bool,
  *     nutrients: array<string, Nutrient>,
  *     prep_score: PrepScore
  * }
@@ -197,6 +203,14 @@ final readonly class PythonService
         return [
             'barcode' => (string) $product['code'],
             'name' => $name === '' ? null : $name,
+            'categories' => array_values(array_filter(
+                is_array($product['categories_tags'] ?? null) ? $product['categories_tags'] : [],
+                'is_string',
+            )),
+            'ingredients_text' => is_string($product['ingredients_text'] ?? null) ? trim($product['ingredients_text']) : null,
+            'nova_groups' => is_numeric($product['nova_group'] ?? null) ? (int) $product['nova_group'] : null,
+            'nova_estimated' => in_array('nova_group', $estimatedFields, true)
+                || in_array('nova_groups', $estimatedFields, true),
             'nutrients' => $nutrients,
             'nova' => $this->toNova($product[self::NOVA_GROUP_KEY] ?? null, $estimatedFields),
         ];

@@ -116,9 +116,6 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
                             </svg>
                         </button>
-
-                        {{-- TODO: Add nova-badge.blade.php --}}
-
                         @if ($detail['product'] !== null)
                             <div class="-mt-3 flex w-full basis-full min-w-0 flex-nowrap items-start gap-1.5 overflow-x-auto max-[575px]:flex-wrap rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 to-white px-2 py-2 shadow-sm" aria-live="polite">
                                 @foreach ($detail['nutrients'] as $nutrientName => $nutrient)

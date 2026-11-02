@@ -74,6 +74,37 @@ final class MealForm extends Component
         $this->ingredients = array_values($this->ingredients);
     }
 
+    public function selectProduct(int $index, string $productId): void
+    {
+        if (! array_key_exists($index, $this->ingredients)) {
+            return;
+        }
+
+        $productExists = $this->user()->products()->where('_id', $productId)->exists();
+
+        if ($productExists) {
+            $this->ingredients[$index]['product_id'] = $productId;
+        }
+    }
+
+    public function removeProductFromCatalog(string $productId): void
+    {
+        $user = $this->user();
+        $product = $user->products()->where('_id', $productId)->first();
+
+        if (! $product instanceof Product) {
+            return;
+        }
+
+        $user->products()->detach($product->getKey());
+
+        foreach ($this->ingredients as $index => $ingredient) {
+            if (($ingredient['product_id'] ?? null) === $productId) {
+                $this->ingredients[$index]['product_id'] = '';
+            }
+        }
+    }
+
     public function save(MealNutrimentsCalculator $calculator): void
     {
         $validated = $this->validate(
@@ -166,6 +197,11 @@ final class MealForm extends Component
     {
         $products = $this->user()->products()->orderBy('name')->get();
         $productsById = $products->keyBy(fn (Product $product): string => (string) $product->getKey());
+        $productOptions = $products->map(fn (Product $product): array => [
+            'id' => (string) $product->getKey(),
+            'name' => (string) $product->name,
+            'barcode' => (string) $product->barcode,
+        ])->values()->all();
         $calculator = app(MealNutrimentsCalculator::class);
         $ingredientDetails = [];
         $ingredientsForCalculation = [];
@@ -183,7 +219,6 @@ final class MealForm extends Component
                 ] : null,
                 'nutrients' => $calculator->forAmount($nutrients, $amount),
             ];
-
             if ($product instanceof Product && $amount !== null) {
                 $ingredientsForCalculation[] = ['amount' => $amount, 'nutrients' => $nutrients];
             }
@@ -191,6 +226,8 @@ final class MealForm extends Component
 
         return view('livewire.meal-form', [
             'products' => $products,
+            'productsById' => $productsById,
+            'productOptions' => $productOptions,
             'ingredientDetails' => $ingredientDetails,
             'totalNutriments' => $calculator->total($ingredientsForCalculation),
             'prepDays' => PrepDay::options(),
@@ -216,4 +253,5 @@ final class MealForm extends Component
 
         return is_array($nutrients) ? $nutrients : [];
     }
+
 }

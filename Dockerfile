@@ -41,7 +41,7 @@ COPY --from=assets /app/public/build ./public/build
 
 RUN mkdir -p bootstrap/cache storage/app/public storage/framework/cache/data \
         storage/framework/sessions storage/framework/views storage/logs \
-    && composer dump-autoload --classmap-authoritative --no-dev --no-scripts \
+    && composer dump-autoload --optimize --no-dev --no-scripts \
     && rm -f bootstrap/cache/*.php \
     && php artisan package:discover --ansi \
     && chown -R www-data:www-data storage bootstrap/cache

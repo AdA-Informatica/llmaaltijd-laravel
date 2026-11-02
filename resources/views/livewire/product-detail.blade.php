@@ -17,7 +17,10 @@
 
         <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <x-prep-score :prep-score="$product['prep_score']" />
-            <x-nutrition-card :nutrients="$product['nutrients']" />
+            <div class="flex flex-col gap-5">
+                <x-nutrition-card :nutrients="$product['nutrients']" />
+                <x-nova-badge :nova="$product['nova']" />
+            </div>
         </div>
     @else
         <x-bladewind::alert type="error" :show_close_icon="false">{{ $error }}</x-bladewind::alert>

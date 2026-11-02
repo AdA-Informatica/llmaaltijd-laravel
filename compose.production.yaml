@@ -11,6 +11,8 @@ services:
       APP_URL: ${APP_URL:-http://localhost:5678}
       APP_LOCALE: nl
       APP_FALLBACK_LOCALE: nl
+      PYTHON_API_URL: ${PYTHON_API_URL:?Set PYTHON_API_URL to the reachable Python service URL}
+      PYTHON_API_TIMEOUT: ${PYTHON_API_TIMEOUT:-30}
       DB_CONNECTION: mongodb
       MONGODB_URI: mongodb://mongo:27017
       MONGODB_DATABASE: ${MONGODB_DATABASE:-llmaaltijd}

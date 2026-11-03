@@ -133,9 +133,15 @@ final readonly class PythonService
      *
      * @throws PythonServiceException When the service is unreachable or fails.
      */
-    public function searchProducts(string $searchTerm): array
+    public function searchProducts(string $searchTerm, string $category = ''): array
     {
-        $response = $this->get('products/search', ['q' => $searchTerm]);
+        $query = ['q' => $searchTerm];
+
+        if ($category !== '') {
+            $query['category'] = $category;
+        }
+
+        $response = $this->get('products/search', $query);
 
         if ($response->failed()) {
             throw PythonServiceException::failedResponse($response->status());

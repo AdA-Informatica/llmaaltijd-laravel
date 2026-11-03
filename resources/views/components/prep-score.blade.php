@@ -48,8 +48,4 @@
             @endforeach
         </dl>
     @endif
-
-    @if ($prepScore['price_status'] !== null)
-        <p class="mt-4 border-t border-slate-100 pt-4 text-sm text-slate-600">{{ __("ui.prep_score.price_status.{$prepScore['price_status']}") }}</p>
-    @endif
 </x-card>

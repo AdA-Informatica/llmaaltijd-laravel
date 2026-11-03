@@ -6,11 +6,13 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <meta name="theme-color" content="#0f766e">
+        <meta name="theme-color" content="#5b956e">
 
         <title>{{ $title ?? config('app.name') }}</title>
 
         <link rel="stylesheet" href="{{ asset('vendor/bladewind/css/bladewind-ui-no-preflight.min.css') }}">
+        <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+        <link rel="apple-touch-icon" href="{{ asset('icons/apple-touch-icon.png') }}">
         @vite(['resources/css/app.css', 'resources/js/app.ts'])
 
     </head>

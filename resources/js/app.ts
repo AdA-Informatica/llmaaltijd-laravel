@@ -6,6 +6,12 @@
 /** Form controls whose names are reindexed before Laravel receives them. */
 type NamedFormControl = HTMLInputElement | HTMLSelectElement;
 
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js');
+    });
+}
+
 /**
  * Finds required markup and reports a useful selector if Blade and TypeScript
  * drift apart.

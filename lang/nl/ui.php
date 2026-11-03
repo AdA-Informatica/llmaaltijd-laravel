@@ -214,6 +214,18 @@ return [
         'save' => 'Weekmenu opslaan',
         'saving_unavailable' => 'Opslaan is nog niet beschikbaar in dit voorbeeld.',
     ],
+    'recommendations' => [
+        'title' => 'Aanbevolen voor jou',
+        'description' => 'Gezonde producten op basis van wat jij en anderen bekijken, scannen en plannen.',
+        'loading' => 'Aanbevelingen worden gezocht…',
+        'empty' => 'Er zijn nog geen aanbevelingen. Bekijk of scan een paar producten.',
+        'unavailable' => 'Aanbevelingen konden niet worden opgehaald. Probeer het later opnieuw.',
+        'strategies' => [
+            'personal' => 'Voor jou',
+            'popular' => 'Populair',
+            'starter' => 'Goed begin',
+        ],
+    ],
     'alternatives' => [
         'title' => '{1} Slimmer alternatief|[0,*] Slimmere alternatieven',
         'description' => 'Een vergelijkbaar product met een duidelijk hogere Prep-score.',
@@ -275,6 +287,8 @@ return [
         'group' => 'Groep :group',
         'unknown' => 'De NOVA-groep van dit product is niet bekend.',
         'estimated_hint' => 'Deze groep ontbreekt in Open Food Facts en is voorspeld door ons model.',
+        'confidence' => 'Het model is hier :percent% zeker van.',
+        'reasons_title' => 'Waar het model vooral op let',
         'groups' => [
             1 => [
                 'label' => 'Onbewerkt',
@@ -359,9 +373,6 @@ return [
         ],
         'notes' => [
             'natural_sugars' => 'Onbewerkt product: natuurlijke suikers tellen niet mee.',
-        ],
-        'price_status' => [
-            'not_used' => 'Prijs telt nog niet mee in de score.',
         ],
     ],
     'units' => [

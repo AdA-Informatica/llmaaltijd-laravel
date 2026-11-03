@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\ProductInteractionType;
 use App\Models\Product;
 use App\Models\User;
 
@@ -43,6 +44,7 @@ final class ProductCatalogService
         }
 
         $user->products()->syncWithoutDetaching([$catalogProduct->getKey()]);
+        $user->recordInteraction(ProductInteractionType::ProductSaved, $catalogProduct->barcode);
 
         return $catalogProduct;
     }

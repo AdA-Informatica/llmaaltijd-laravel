@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Http;
  * never talks to Python or Open Food Facts directly.
  *
  * @phpstan-type Nutrient array{value: float|null, unit: string, estimated: bool}
- * @phpstan-type Nova array{group: int|null, estimated: bool}
+ * @phpstan-type Nova array{group: int|null, estimated: bool, confidence: float|null, reasons: list<string>}
  * @phpstan-type Serving array{size: string|null, grams: float|null}
  * @phpstan-type ScannedProduct array{
  *     barcode: string,
@@ -235,6 +235,38 @@ final readonly class PythonService
     }
 
     /**
+     * Recommends products for a user from everyone's recorded interactions.
+     * Python factorizes the user-product matrix; new users get what others
+     * like, and without any history the best meal-prep staples (cold start).
+     *
+     * @param  list<array{user_id: string, barcode: string, kind: string}>  $interactions
+     * @return list<ScoredProduct&array{strategy: string}>
+     *
+     * @throws PythonServiceException When the service is unreachable or fails.
+     */
+    public function recommendProducts(string $userId, array $interactions, int $limit): array
+    {
+        try {
+            $response = Http::acceptJson()
+                ->timeout($this->timeout)
+                ->post(rtrim($this->baseUrl, '/').'/recommendations', ['user_id' => $userId, 'interactions' => $interactions, 'limit' => $limit]);
+        } catch (ConnectionException $exception) {
+            throw PythonServiceException::unreachable($exception);
+        }
+
+        if ($response->failed()) {
+            throw PythonServiceException::failedResponse($response->status());
+        }
+
+        $recommendations = $response->json('recommendations');
+
+        return array_values(array_map(
+            fn (array $product): array => [...$this->toScoredProduct($product), 'strategy' => (string) ($product['strategy'] ?? 'starter')],
+            array_filter(is_array($recommendations) ? $recommendations : [], fn (mixed $product): bool => is_array($product) && ($product['code'] ?? '') !== ''),
+        ));
+    }
+
+    /**
      * @param  array<string, string>  $query
      *
      * @throws PythonServiceException When the service is unreachable.
@@ -321,25 +353,35 @@ final readonly class PythonService
             'nova_estimated' => in_array('nova_group', $estimatedFields, true)
                 || in_array('nova_groups', $estimatedFields, true),
             'nutrients' => $nutrients,
-            'nova' => $this->toNova($product[self::NOVA_GROUP_KEY] ?? null, $estimatedFields),
+            'nova' => $this->toNova($product, $estimatedFields),
         ];
     }
 
     /**
      * Reads the NOVA group. Anything outside the known groups is treated as
-     * unknown, so the interface never shows a group that does not exist.
+     * unknown, so the interface never shows a group that does not exist. An
+     * estimated group comes with the model's confidence and the product
+     * properties that weighed most (Dutch labels from Python).
      *
-     * @param  mixed  $value  `nova_group` from the Python response.
+     * @param  array<string, mixed>  $product  Product returned by Python.
      * @param  array<mixed>  $estimatedFields  Keys Python estimated.
-     * @return array{group: int|null, estimated: bool}
+     * @return Nova
      */
-    private function toNova(mixed $value, array $estimatedFields): array
+    private function toNova(array $product, array $estimatedFields): array
     {
+        $value = $product[self::NOVA_GROUP_KEY] ?? null;
         $group = is_numeric($value) ? NovaGroup::tryFrom((int) $value) : null;
+        $estimated = $group !== null && in_array(self::NOVA_GROUP_KEY, $estimatedFields, true);
+        $reasons = is_array($product['nova_reasons'] ?? null) ? $product['nova_reasons'] : [];
 
         return [
             'group' => $group?->value,
-            'estimated' => $group !== null && in_array(self::NOVA_GROUP_KEY, $estimatedFields, true),
+            'estimated' => $estimated,
+            'confidence' => $estimated && is_numeric($product['nova_confidence'] ?? null) ? (float) $product['nova_confidence'] : null,
+            'reasons' => $estimated ? array_values(array_filter(array_map(
+                fn (mixed $reason): ?string => is_array($reason) && is_string($reason['label'] ?? null) ? $reason['label'] : null,
+                $reasons,
+            ))) : [],
         ];
     }
 

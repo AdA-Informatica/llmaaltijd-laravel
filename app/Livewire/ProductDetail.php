@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Enums\ProductInteractionType;
 use App\Models\User;
 use App\Services\ProductCatalogService;
 use App\Services\PythonService;
@@ -53,6 +54,12 @@ final class ProductDetail extends Component
 
         if ($this->product === null) {
             $this->error = __('ui.products.errors.not_found');
+
+            return;
+        }
+
+        if ($user instanceof User) {
+            $user->recordInteraction(ProductInteractionType::ProductViewed, $barcode);
         }
     }
 

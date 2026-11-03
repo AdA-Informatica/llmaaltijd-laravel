@@ -139,11 +139,7 @@ final class ProductAlternatives extends Component
 
     private function record(User $user, ProductInteractionType $type, string $barcode): void
     {
-        $user->productInteractions()->create([
-            'type' => $type,
-            'barcode' => $barcode,
-            'source_barcode' => $this->barcode,
-        ]);
+        $user->recordInteraction($type, $barcode, $this->barcode);
     }
 
     private function user(): ?User

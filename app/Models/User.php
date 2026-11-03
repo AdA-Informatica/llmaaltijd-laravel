@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\ProductInteractionType;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Connection;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -50,6 +51,22 @@ final class User extends Authenticatable
     public function productInteractions(): HasMany
     {
         return $this->hasMany(ProductInteraction::class);
+    }
+
+    /**
+     * Records implicit feedback on a product for the recommender.
+     */
+    public function recordInteraction(ProductInteractionType $type, string $barcode, ?string $sourceBarcode = null): void
+    {
+        if (! $this->exists) {
+            return;
+        }
+
+        $this->productInteractions()->create([
+            'type' => $type,
+            'barcode' => $barcode,
+            'source_barcode' => $sourceBarcode,
+        ]);
     }
 
     /**

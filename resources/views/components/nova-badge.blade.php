@@ -35,6 +35,19 @@
         <p class="mt-4 flex flex-wrap items-center gap-2 text-sm text-slate-700">
             <x-estimated-badge />
             {{ __('ui.nova.estimated_hint') }}
+            @if (($nova['confidence'] ?? null) !== null)
+                {{ __('ui.nova.confidence', ['percent' => (int) round($nova['confidence'] * 100)]) }}
+            @endif
         </p>
+        @if (($nova['reasons'] ?? []) !== [])
+            <div class="mt-3" data-nova-reasons>
+                <p class="text-sm font-medium text-slate-900">{{ __('ui.nova.reasons_title') }}</p>
+                <ul class="mt-2 flex flex-wrap gap-2">
+                    @foreach ($nova['reasons'] as $reason)
+                        <li class="rounded-lg bg-slate-100 px-2.5 py-1 text-sm text-slate-700">{{ $reason }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
     @endif
 </x-card>

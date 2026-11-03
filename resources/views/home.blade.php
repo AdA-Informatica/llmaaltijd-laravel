@@ -103,6 +103,8 @@
                     @endif
                 </x-card>
 
+                <livewire:product-recommendations lazy />
+
                 <x-card :title="__('ui.dashboard.quick_actions')">
                     <div class="-mx-3 -mb-2">
                         <x-link-row :href="route('scanner.index')" icon="qr-code" :title="__('ui.dashboard.scan')" :description="__('ui.dashboard.scan_description')" class="lg:hidden" />

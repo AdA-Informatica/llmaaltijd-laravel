@@ -177,15 +177,14 @@ final class ProductSearch extends Component
                 }
 
                 $categories[$value] = [
-                    'label' => $this->categoryLabel($category),
+                    'label' => $product['category_names'][$category] ?? $this->categoryLabel($category),
                     'value' => $value,
                     'relevance' => $this->categoryRelevance($value, $query),
                 ];
             }
         }
 
-        uasort($categories, static fn (array $first, array $second): int =>
-            $second['relevance'] <=> $first['relevance']
+        uasort($categories, static fn (array $first, array $second): int => $second['relevance'] <=> $first['relevance']
             ?: strcasecmp($first['label'], $second['label'])
         );
 
@@ -198,6 +197,9 @@ final class ProductSearch extends Component
         ));
     }
 
+    /**
+     * Fallback label for a category without a Dutch name in Open Food Facts.
+     */
     private function categoryLabel(string $category): string
     {
         $label = str_contains($category, ':') ? substr($category, strrpos($category, ':') + 1) : $category;
@@ -229,11 +231,16 @@ final class ProductSearch extends Component
         return $similarity / 100;
     }
 
+    /**
+     * The Open Food Facts category tag without its language prefix, such as
+     * "plain-yogurts". Hyphens stay, because they are part of the tag.
+     */
     private function normalizeCategory(string $value): string
     {
         $value = str_contains($value, ':') ? substr($value, strrpos($value, ':') + 1) : $value;
+        $value = strtolower(trim($value));
 
-        return strtolower((string) preg_replace('/[^a-z0-9]+/', '', $value));
+        return trim((string) preg_replace('/[^a-z0-9]+/', '-', $value), '-');
     }
 
     private function user(): User

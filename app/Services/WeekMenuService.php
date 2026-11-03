@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Enums\ProductInteractionType;
 use App\Models\Meal;
+use App\Models\Product;
 use App\Models\User;
 use App\Models\WeekMenu;
 use Carbon\CarbonImmutable;
@@ -46,6 +48,12 @@ final readonly class WeekMenuService
             }
 
             throw ValidationException::withMessages(['week_start' => __('messages.week_menus.validation.duplicate')]);
+        }
+
+        $productIds = collect($entries)->flatMap(fn (array $entry): array => array_column($entry['products'], 'product_id'))->unique()->values()->all();
+
+        foreach (Product::query()->whereIn('id', $productIds)->pluck('barcode') as $barcode) {
+            $user->recordInteraction(ProductInteractionType::MealPlanned, (string) $barcode);
         }
 
         return $week;

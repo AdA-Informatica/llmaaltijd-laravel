@@ -77,8 +77,7 @@ final class ProductSearchTest extends TestCase
             ->assertSet('category', 'yogurts')
             ->assertSeeText('Yoghurt naturel');
 
-        Http::assertSent(fn (Request $request): bool =>
-            $request->url() === self::PYTHON_URL.'/products/search?q=yoghurt&category=yogurts'
+        Http::assertSent(fn (Request $request): bool => $request->url() === self::PYTHON_URL.'/products/search?q=yoghurt&category=yogurts'
         );
     }
 
@@ -209,6 +208,18 @@ final class ProductSearchTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_search_results_say_where_the_data_comes_from(): void
+    {
+        $this->fakeYoghurtSearch();
+
+        $component = Livewire::test(ProductSearch::class)->assertDontSeeText('Deze gegevens komen uit Open Food Facts');
+
+        $component->set('form.searchTerm', 'yoghurt')->call('search')
+            ->assertSeeText('Deze gegevens komen uit Open Food Facts, een database die door gebruikers wordt aangevuld.')
+            ->assertSeeText('Producten kunnen daardoor dubbel voorkomen of onjuiste gegevens bevatten, en ontbrekende waarden schatten we zelf in.')
+            ->assertSee('href="https://world.openfoodfacts.org"', false);
+    }
+
     private function fakeYoghurtSearch(): void
     {
         Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([
@@ -218,17 +229,48 @@ final class ProductSearchTest extends TestCase
         ])]);
     }
 
+    public function test_multi_word_category_is_sent_as_its_tag(): void
+    {
+        Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([
+            $this->pythonProduct('8711111111111', 'Yoghurt naturel', total: 82, categories: ['en:plain-yogurts']),
+        ])]);
+
+        Livewire::test(ProductSearch::class)
+            ->set('form.searchTerm', 'yoghurt')
+            ->call('search')
+            ->assertSeeText('Plain yogurts')
+            ->call('searchCategory', 'plain-yogurts')
+            ->assertSet('category', 'plain-yogurts');
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === self::PYTHON_URL.'/products/search?q=yoghurt&category=plain-yogurts');
+    }
+
+    public function test_category_pills_use_the_dutch_category_name(): void
+    {
+        Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([
+            $this->pythonProduct('8711111111111', 'Yoghurt naturel', total: 82, categories: ['en:plain-yogurts', 'en:dairies'], categoryNames: ['en:plain-yogurts' => 'Natuurlijke yoghurt']),
+        ])]);
+
+        Livewire::test(ProductSearch::class)
+            ->set('form.searchTerm', 'yoghurt')
+            ->call('search')
+            ->assertSeeText('Natuurlijke yoghurt')
+            ->assertDontSeeText('Plain yogurts')
+            ->assertSeeText('Dairies');
+    }
+
     /**
      * Mirrors one result of the Python `/products/search` endpoint.
      *
      * @return array<string, mixed>
      */
-    private function pythonProduct(string $barcode, string $name, ?int $total, array $categories = ['en:yogurts']): array
+    private function pythonProduct(string $barcode, string $name, ?int $total, array $categories = ['en:yogurts'], array $categoryNames = []): array
     {
         return [
             'code' => $barcode,
             'product_name' => $name,
             'categories_tags' => $categories,
+            'category_names' => $categoryNames,
             'nutriments' => [
                 'energy-kcal_100g' => 60.0,
                 'proteins_100g' => 4.0,

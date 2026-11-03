@@ -38,6 +38,20 @@
                 <x-button variant="secondary" :href="route('products.show', ['product' => $product['barcode'], 'from' => 'scanner'])" icon="arrow-top-right-on-square">{{ __('ui.scanner.details') }}</x-button>
             </div>
 
+            @php($proteinPer100g = $product['nutrients']['protein']['value'])
+            <div class="grid grid-cols-2 gap-3" data-scanner-protein>
+                <x-stat
+                    :value="$proteinPer100g === null ? '–' : str_replace('.', ',', (string) round($proteinPer100g, 1)).' g'"
+                    :label="__('ui.scanner.protein_per_100g')"
+                />
+                <x-stat
+                    :value="$proteinPer100g === null || $product['serving']['grams'] === null ? '–' : str_replace('.', ',', (string) round($proteinPer100g * $product['serving']['grams'] / 100, 1)).' g'"
+                    :label="$product['serving']['grams'] === null ? __('ui.scanner.serving_unknown') : __('ui.scanner.protein_per_serving', ['grams' => str_replace('.', ',', (string) round($product['serving']['grams'], 1))])"
+                />
+            </div>
+
+            <livewire:product-alternatives :barcode="$product['barcode']" :limit="1" :key="'alternatives-'.$product['barcode']" lazy />
+
             <x-nutrition-card :nutrients="$product['nutrients']" />
             <x-nova-badge :nova="$product['nova']" />
         @elseif ($error !== null)

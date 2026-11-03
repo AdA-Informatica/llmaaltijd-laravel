@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Livewire;
 
+use App\Enums\ProductInteractionType;
 use App\Livewire\ScannerProduct;
 use App\Models\User;
 use App\Services\PythonServiceException;
@@ -83,6 +84,39 @@ final class ScannerProductTest extends TestCase
             ->assertSeeText('Testpasta')
             ->assertSeeText('Geschat');
         Http::assertSent(fn (Request $request): bool => $request->url() === self::PYTHON_URL.'/barcode?barcode='.self::BARCODE);
+    }
+
+    public function test_scanned_product_shows_protein_per_100_gram_and_per_portion_with_an_alternative(): void
+    {
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct(extra: ['serving_size' => '1 portie (150 g)', 'serving_quantity' => 150]))]);
+
+        $component = Livewire::test(ScannerProduct::class)->call('lookupProduct', self::BARCODE);
+
+        $component
+            ->assertSet('product.serving', ['size' => '1 portie (150 g)', 'grams' => 150.0])
+            ->assertSeeTextInOrder(['12,5 g', 'eiwit per 100 g', '18,8 g', 'eiwit per portie (150 g)'])
+            ->assertSeeLivewire('product-alternatives');
+    }
+
+    public function test_a_scan_is_recorded_as_implicit_feedback(): void
+    {
+        $user = User::factory()->create();
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct())]);
+
+        Livewire::actingAs($user)->test(ScannerProduct::class)->call('lookupProduct', self::BARCODE);
+
+        $this->assertTrue($user->productInteractions()->where('type', ProductInteractionType::ProductScanned)->where('barcode', self::BARCODE)->exists());
+        $user->productInteractions()->delete();
+        $user->delete();
+    }
+
+    public function test_protein_per_portion_is_unknown_without_a_serving_size(): void
+    {
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct(extra: ['serving_quantity' => '']))]);
+
+        $component = Livewire::test(ScannerProduct::class)->call('lookupProduct', self::BARCODE);
+
+        $component->assertSet('product.serving.grams', null)->assertSeeText('portiegrootte onbekend');
     }
 
     public function test_missing_value_that_could_not_be_estimated_shows_unknown_without_estimate_label(): void
@@ -171,7 +205,7 @@ final class ScannerProductTest extends TestCase
         $component = Livewire::test(ScannerProduct::class)->call('lookupProduct', self::BARCODE);
 
         $component
-            ->assertSet('product.nova', ['group' => 4, 'estimated' => false])
+            ->assertSet('product.nova', ['group' => 4, 'estimated' => false, 'confidence' => null, 'reasons' => []])
             ->assertSeeText('Groep 4 · Ultrabewerkt')
             ->assertDontSeeText('Geschat');
     }
@@ -180,15 +214,19 @@ final class ScannerProductTest extends TestCase
     {
         Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct(
             estimatedFields: ['nova_group'],
-            extra: ['nova_group' => 1],
+            extra: ['nova_group' => 1, 'nova_confidence' => 0.82, 'nova_reasons' => [
+                ['kind' => 'ingredient', 'value' => 'en:milk', 'label' => 'melk'],
+                ['kind' => 'additives', 'value' => '0', 'label' => 'geen E-nummers'],
+            ]],
         ))]);
 
         $component = Livewire::test(ScannerProduct::class)->call('lookupProduct', self::BARCODE);
 
         $component
-            ->assertSet('product.nova', ['group' => 1, 'estimated' => true])
+            ->assertSet('product.nova', ['group' => 1, 'estimated' => true, 'confidence' => 0.82, 'reasons' => ['melk', 'geen E-nummers']])
             ->assertSeeText('Groep 1 · Onbewerkt')
-            ->assertSeeText('Deze groep ontbreekt in Open Food Facts en is voorspeld door ons model.');
+            ->assertSeeText('Deze groep ontbreekt in Open Food Facts en is voorspeld door ons model.')
+            ->assertSeeText(['Het model is hier 82% zeker van.', 'Waar het model vooral op let', 'melk', 'geen E-nummers']);
     }
 
     public function test_missing_or_invalid_nova_group_shows_unknown(): void
@@ -201,7 +239,7 @@ final class ScannerProductTest extends TestCase
         $component = Livewire::test(ScannerProduct::class)->call('lookupProduct', self::BARCODE);
 
         $component
-            ->assertSet('product.nova', ['group' => null, 'estimated' => false])
+            ->assertSet('product.nova', ['group' => null, 'estimated' => false, 'confidence' => null, 'reasons' => []])
             ->assertSeeText('De NOVA-groep van dit product is niet bekend.');
     }
 

@@ -214,6 +214,36 @@ return [
         'save' => 'Weekmenu opslaan',
         'saving_unavailable' => 'Opslaan is nog niet beschikbaar in dit voorbeeld.',
     ],
+    'recommendations' => [
+        'title' => 'Aanbevolen voor jou',
+        'description' => 'Gezonde producten op basis van wat jij en anderen bekijken, scannen en plannen.',
+        'loading' => 'Aanbevelingen worden gezocht…',
+        'empty' => 'Er zijn nog geen aanbevelingen. Bekijk of scan een paar producten.',
+        'unavailable' => 'Aanbevelingen konden niet worden opgehaald. Probeer het later opnieuw.',
+        'strategies' => [
+            'personal' => 'Voor jou',
+            'popular' => 'Populair',
+            'starter' => 'Goed begin',
+        ],
+    ],
+    'alternatives' => [
+        'title' => '{1} Slimmer alternatief|[0,*] Slimmere alternatieven',
+        'description' => 'Een vergelijkbaar product met een duidelijk hogere Prep-score.',
+        'loading' => 'We zoeken een slimmer alternatief…',
+        'compared_within' => 'zelfde categorie: :category',
+        'score_difference' => '+:points',
+        'reasons' => 'Waarom dit product beter scoort',
+        'value_change' => ':from → :to',
+        'view' => 'Bekijken',
+        'how_title' => 'Hoe kiezen we een alternatief?',
+        'how' => 'We zoeken in dezelfde productcategorie naar producten met een Prep-score die minstens :points punten hoger is, ook als je alleen naar bekende waarden kijkt. Een geschatte waarde is dus nooit de enige reden. Daarvan tonen we eerst de producten die qua voedingswaarden en naam het meest op dit product lijken. De verschillen per onderdeel komen rechtstreeks uit de Prep-score van beide producten.',
+        'unavailable' => 'Alternatieven konden niet worden opgehaald. Probeer het later opnieuw.',
+        'status' => [
+            'none_found' => 'Er is geen duidelijk gunstiger product gevonden in dezelfde categorie.',
+            'no_score' => 'Dit product heeft geen Prep-score, dus we kunnen het niet vergelijken.',
+            'no_category' => 'Dit product heeft geen categorie, dus we kunnen het niet vergelijken.',
+        ],
+    ],
     'scanner' => [
         'title' => 'Product scannen',
         'prepare_on' => 'Voorbereiden op :day',
@@ -231,6 +261,9 @@ return [
         'barcode' => 'Barcode: :barcode',
         'nutrition_title' => 'Voedingswaarden',
         'per_100g' => 'Per 100 gram',
+        'protein_per_100g' => 'eiwit per 100 g',
+        'protein_per_serving' => 'eiwit per portie (:grams g)',
+        'serving_unknown' => 'portiegrootte onbekend',
         'amount' => ':value :unit',
         'estimated' => 'Geschat',
         'estimated_hint' => 'Waarden met "Geschat" ontbreken in Open Food Facts en zijn voorspeld door ons model.',
@@ -254,6 +287,8 @@ return [
         'group' => 'Groep :group',
         'unknown' => 'De NOVA-groep van dit product is niet bekend.',
         'estimated_hint' => 'Deze groep ontbreekt in Open Food Facts en is voorspeld door ons model.',
+        'confidence' => 'Het model is hier :percent% zeker van.',
+        'reasons_title' => 'Waar het model vooral op let',
         'groups' => [
             1 => [
                 'label' => 'Onbewerkt',
@@ -278,6 +313,8 @@ return [
         'description' => 'Zoek producten, vergelijk de Prep-score en bewaar ze voor je maaltijden.',
         'intro' => 'Zoek een product en vergelijk de Prep-score.',
         'results' => 'Zoekresultaten',
+        'source_notice' => 'Deze gegevens komen uit Open Food Facts, een database die door gebruikers wordt aangevuld. Producten kunnen daardoor dubbel voorkomen of onjuiste gegevens bevatten, en ontbrekende waarden schatten we zelf in.',
+        'source_link' => 'Over Open Food Facts',
         'saved_title' => 'Mijn producten',
         'saved_description' => 'Deze producten kun je gebruiken in je maaltijden.',
         'saved_empty' => 'Je hebt nog geen producten bewaard. Zoek hierboven of scan een product in de winkel.',
@@ -336,9 +373,6 @@ return [
         ],
         'notes' => [
             'natural_sugars' => 'Onbewerkt product: natuurlijke suikers tellen niet mee.',
-        ],
-        'price_status' => [
-            'not_used' => 'Prijs telt nog niet mee in de score.',
         ],
     ],
     'units' => [

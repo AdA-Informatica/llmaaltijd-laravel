@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
+use App\Enums\ProductInteractionType;
 use App\Livewire\Forms\ScannerProductForm;
 use App\Models\User;
 use App\Services\ProductCatalogService;
@@ -72,6 +73,14 @@ final class ScannerProduct extends Component
 
         if ($this->product === null) {
             $this->error = __('ui.scanner.errors.not_found');
+
+            return;
+        }
+
+        $user = auth()->user();
+
+        if ($user instanceof User) {
+            $user->recordInteraction(ProductInteractionType::ProductScanned, $this->product['barcode']);
         }
     }
 

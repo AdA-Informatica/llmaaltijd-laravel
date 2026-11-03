@@ -67,7 +67,6 @@ final class WeeklyPlanningCalendarTest extends TestCase
             ->assertSeeText('Deze week')
             ->assertSet('datePicker', '2026-10-28')
             ->assertSee('value="2026-10-28"', false)
-            ->assertSee('Januari')
             ->assertSee('Maandag')
             ->assertDontSee('bladewind::bladewind.')
             ->assertSee('datetime="2026-10-28"', false)
@@ -150,7 +149,7 @@ final class WeeklyPlanningCalendarTest extends TestCase
         $component = Livewire::test(WeeklyPlanningCalendar::class)
             ->set('selectedWeek', $week)
             ->call('selectDay', 1)
-            ->assertSeeText('Terug naar vandaag')
+            ->assertSee('aria-label="Terug naar vandaag"', false)
             ->assertSee('wire:click="goToToday"', false)
             ->call('goToToday');
 

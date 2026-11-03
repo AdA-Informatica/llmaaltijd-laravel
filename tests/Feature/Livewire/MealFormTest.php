@@ -52,8 +52,8 @@ final class MealFormTest extends TestCase
             ->call('addIngredient')
             ->set('ingredients.0.product_id', (string) $this->product->getKey())
             ->set('ingredients.0.quantity', '50')
-            ->assertSeeText('150,00 kcal')
-            ->assertSeeText('5,00 g')
+            ->assertSeeText('150,0 kcal')
+            ->assertSeeText('5,0 g')
             ->call('save')
             ->assertRedirect(route('meals.index'));
 
@@ -78,6 +78,17 @@ final class MealFormTest extends TestCase
             ->call('removeIngredient', 0)
             ->call('removeIngredient', 0)
             ->assertSet('ingredients', []);
+    }
+
+    public function test_quantity_accepts_a_dutch_decimal_comma(): void
+    {
+        Livewire::actingAs($this->user)
+            ->test(MealForm::class)
+            ->call('addIngredient')
+            ->set('ingredients.0.product_id', (string) $this->product->getKey())
+            ->set('ingredients.0.quantity', '1,5')
+            ->assertSet('ingredients.0.quantity', '1.5')
+            ->assertSeeText('4,5 kcal');
     }
 
     public function test_form_does_not_save_a_meal_without_ingredients(): void

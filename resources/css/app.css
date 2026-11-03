@@ -4,12 +4,76 @@
 @source '../**/*.ts';
 @source '../../vendor/bladewindui/ui/**/*.blade.php';
 
+/*
+ * Design tokens. The primary scale also overrides BladewindUI's primary colour,
+ * so its buttons, focus rings and checkboxes use the same green. White text on
+ * primary-500 and higher meets WCAG AA (500 = 5.3:1).
+ */
+@theme {
+    --color-primary-50: #f2f7f2;
+    --color-primary-100: #e2eee2;
+    --color-primary-200: #c5dcc8;
+    --color-primary-300: #9cc2a4;
+    --color-primary-400: #6fa07c;
+    --color-primary-500: #467655;
+    --color-primary-600: #3a6447;
+    --color-primary-700: #30533b;
+    --color-primary-800: #284431;
+    --color-primary-900: #203828;
+    --color-primary-950: #122218;
+
+    --shadow-sheet: 0 -8px 24px rgb(15 23 42 / 0.08);
+}
+
 @layer base {
+    html {
+        scroll-padding-bottom: 6rem;
+        -webkit-tap-highlight-color: transparent;
+    }
+
     body {
-        @apply bg-slate-50 text-slate-900 antialiased;
+        @apply bg-slate-50 text-base text-slate-900 antialiased;
+        overscroll-behavior-y: none;
+    }
+
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-primary-600;
     }
 
     [x-cloak] {
         display: none !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+            animation-duration: 0.01ms !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
+    }
+}
+
+/*
+ * BladewindUI adjustments: 16px text keeps iOS Safari from zooming into inputs,
+ * and form controls share one height and radius across the app.
+ */
+@layer components {
+    .bw-input,
+    .bw-raw-select,
+    .app-control {
+        @apply min-h-12 rounded-xl border border-slate-300 bg-white px-3 text-base tracking-normal text-slate-900 placeholder:text-slate-500;
+    }
+
+    .bw-input:focus,
+    .bw-raw-select:focus,
+    .app-control:focus {
+        @apply border-primary-600 ring-2 ring-primary-200 outline-none;
+    }
+
+    .bw-input.has-error,
+    .app-control[aria-invalid='true'] {
+        @apply border-red-600;
     }
 }

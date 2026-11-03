@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use App\Enums\PrepDay;
 use App\Models\User;
+use App\Models\WeekMenu;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
@@ -13,8 +13,6 @@ final class DashboardDataService
 {
     public function buildFor(User $user): array
     {
-        $userMeals = $user->meals()->get();
-
         $hour = now()->hour;
 
         $greeting = match (true) {
@@ -24,18 +22,20 @@ final class DashboardDataService
             default => 'Goedenacht'
         };
 
+        $today = CarbonImmutable::now()->locale('nl')->startOfDay();
+        $weekStart = $today->startOfWeek(CarbonInterface::MONDAY);
         $week = $user->weekMenus()
-            ->where('week_start', now()->startOfWeek(CarbonInterface::MONDAY)->toDateString())
+            ->where('week_start', $weekStart->toDateString())
             ->first();
         $plannedMeals = collect($week?->entries ?? []);
         $mealsByDay = $plannedMeals->groupBy(
             fn (array $entry): string => CarbonImmutable::parse($entry['date'])->format('l')
         );
 
-        $recentMeals = $userMeals
-            ->sortByDesc('created_at')
+        $recentMeals = $user->meals()
+            ->latest()
             ->take(3)
-            ->values();
+            ->get();
 
         $uniqueIngredientCount = $plannedMeals
             ->flatMap(
@@ -51,9 +51,16 @@ final class DashboardDataService
 
         return [
             'greeting' => $greeting,
+            'today' => $today,
+            'week' => $week,
+            'weekDays' => collect(range(0, 6))->map(fn (int $offset): array => [
+                'date' => $weekStart->addDays($offset),
+                'meals' => $mealsByDay->get($weekStart->addDays($offset)->format('l'), collect())->pluck('name')->all(),
+            ])->all(),
+            'todayMeals' => $week instanceof WeekMenu ? $week->mealsForDate($today->toDateString()) : collect(),
+            'isPrepDay' => $week?->prep_date === $today->toDateString(),
             'meals' => $recentMeals,
             'mealsByDay' => $mealsByDay,
-            'prepDays' => PrepDay::cases(),
             'plannedMealCount' => $plannedMeals->count(),
             'totalServings' => (int) $plannedMeals->sum('servings'),
             'uniqueIngredientCount' => $uniqueIngredientCount,

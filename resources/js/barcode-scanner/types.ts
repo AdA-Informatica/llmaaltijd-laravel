@@ -20,6 +20,13 @@ export interface Dimensions {
     height: number;
 }
 
+/** Uniform scale and centering offsets of an object-cover video. */
+export interface CoverTransform {
+    scale: number;
+    offsetX: number;
+    offsetY: number;
+}
+
 /** Source-video crop and its resized detector-canvas dimensions. */
 export interface CaptureRegion {
     left: number;
@@ -33,6 +40,12 @@ export interface CaptureRegion {
 
 /** Ordered top-left, top-right, bottom-right and bottom-left barcode corners. */
 export type BarcodeCorners = [Point, Point, Point, Point];
+
+/** Padded outline around a barcode and its rotation in radians. */
+export interface MeasuredBarcode {
+    box: Box;
+    angle: number;
+}
 
 /** Normalized result used throughout the scanner after coordinate conversion. */
 export interface DetectedBarcode {

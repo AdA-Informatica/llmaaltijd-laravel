@@ -1,4 +1,4 @@
-import type { DrawerState, DrawerStateChangedDetail } from './types';
+import type { DragGesture, DrawerState, DrawerStateChangedDetail } from './types';
 
 /**
  * Browser behavior for the reusable Blade drawer component.
@@ -7,8 +7,26 @@ import type { DrawerState, DrawerStateChangedDetail } from './types';
  * react to stable positions through the drawer-state-changed event.
  */
 
-const HANDLE_HEIGHT = 40;
+/** Stable states ordered from the top of the drawer to the bottom. */
 const STATES: readonly DrawerState[] = ['expanded', 'split', 'collapsed'];
+
+/** Visible handle height in CSS pixels, matching h-10 in the Blade view. */
+const HANDLE_HEIGHT = 40;
+
+/** The split position sits one third down the drawer, matching top-1/3. */
+const SPLIT_HEIGHT_DIVISOR = 3;
+
+/** Pointer travel in CSS pixels after which the following click is suppressed. */
+const DRAG_THRESHOLD = 8;
+
+/** Pointer travel in CSS pixels that moves one state in the swipe direction. */
+const SWIPE_THRESHOLD = 48;
+
+/** State step for each arrow key: up moves toward expanded, down toward collapsed. */
+const KEYBOARD_STEPS: ReadonlyMap<string, -1 | 1> = new Map([
+    ['ArrowUp', -1],
+    ['ArrowDown', 1],
+]);
 
 /**
  * Finds required drawer markup and reports a useful selector if Blade and
@@ -37,6 +55,29 @@ function isDrawerState(value: string | undefined): value is DrawerState {
 }
 
 /**
+ * Returns the neighbouring state in a direction, staying at the first or last
+ * state when there is no neighbour.
+ *
+ * @param state Current stable state.
+ * @param step -1 to move toward expanded, 1 to move toward collapsed.
+ */
+function adjacentState(state: DrawerState, step: -1 | 1): DrawerState {
+    const targetIndex = Math.min(STATES.length - 1, Math.max(0, STATES.indexOf(state) + step));
+
+    return STATES[targetIndex];
+}
+
+/**
+ * Returns the state a handle click switches to: split and expanded toggle,
+ * and a collapsed drawer opens to split.
+ *
+ * @param state Current stable state.
+ */
+function toggledState(state: DrawerState): DrawerState {
+    return state === 'split' ? 'expanded' : 'split';
+}
+
+/**
  * Mounts the drag, click and keyboard interactions for a drawer component.
  *
  * @param root Drawer component root.
@@ -46,10 +87,12 @@ function mountDrawer(root: HTMLElement): void {
     const panel = requiredElement<HTMLElement>(root, '[data-drawer-panel]');
     const handle = requiredElement<HTMLButtonElement>(root, '[data-drawer-handle]');
 
-    let pointerStartY = 0;
-    let drawerStartTop = 0;
-    let lastPointerY = 0;
-    let didDrag = false;
+    const gesture: DragGesture = {
+        startPointerY: 0,
+        startPanelTop: 0,
+        lastPointerY: 0,
+        didDrag: false,
+    };
 
     /**
      * Returns the current stable state, falling back to split for invalid
@@ -58,6 +101,11 @@ function mountDrawer(root: HTMLElement): void {
     const currentState = (): DrawerState => (
         isDrawerState(root.dataset.drawerState) ? root.dataset.drawerState : 'split'
     );
+
+    /**
+     * Determines whether a pointer drag is in progress.
+     */
+    const isDragging = (): boolean => root.dataset.drawerDragging === 'true';
 
     /**
      * Applies one stable position and announces the change to consumers.
@@ -80,21 +128,32 @@ function mountDrawer(root: HTMLElement): void {
      */
     const snapPoints = (): Record<DrawerState, number> => ({
         expanded: 0,
-        split: root.clientHeight / 3,
+        split: root.clientHeight / SPLIT_HEIGHT_DIVISOR,
         collapsed: root.clientHeight - HANDLE_HEIGHT,
     });
 
     /**
-     * Finds the nearest stable state for a panel offset.
+     * Finds the nearest stable state for a panel offset. Ties resolve to the
+     * state closest to expanded.
      *
      * @param top Panel top offset in pixels.
      */
     const closestState = (top: number): DrawerState => {
         const points = snapPoints();
 
-        return [...STATES].sort(
-            (first, second) => Math.abs(points[first] - top) - Math.abs(points[second] - top),
-        )[0];
+        return STATES.reduce((closest, state) => (
+            Math.abs(points[state] - top) < Math.abs(points[closest] - top) ? state : closest
+        ));
+    };
+
+    /**
+     * Moves the panel and background boundary to a temporary offset.
+     *
+     * @param top Panel top offset in pixels.
+     */
+    const renderDragPosition = (top: number): void => {
+        panel.style.top = `${top}px`;
+        background.style.height = `${top}px`;
     };
 
     /**
@@ -103,10 +162,10 @@ function mountDrawer(root: HTMLElement): void {
      * @param event Pointer event originating from the handle.
      */
     const beginDrag = (event: PointerEvent): void => {
-        pointerStartY = event.clientY;
-        lastPointerY = event.clientY;
-        drawerStartTop = panel.getBoundingClientRect().top - root.getBoundingClientRect().top;
-        didDrag = false;
+        gesture.startPointerY = event.clientY;
+        gesture.lastPointerY = event.clientY;
+        gesture.startPanelTop = panel.getBoundingClientRect().top - root.getBoundingClientRect().top;
+        gesture.didDrag = false;
         root.dataset.drawerDragging = 'true';
         handle.setPointerCapture(event.pointerId);
     };
@@ -122,13 +181,26 @@ function mountDrawer(root: HTMLElement): void {
         }
 
         const points = snapPoints();
-        const requestedTop = drawerStartTop + event.clientY - pointerStartY;
+        const requestedTop = gesture.startPanelTop + event.clientY - gesture.startPointerY;
         const top = Math.min(points.collapsed, Math.max(points.expanded, requestedTop));
 
-        lastPointerY = event.clientY;
-        didDrag ||= Math.abs(lastPointerY - pointerStartY) >= 8;
-        panel.style.top = `${top}px`;
-        background.style.height = `${top}px`;
+        gesture.lastPointerY = event.clientY;
+        gesture.didDrag ||= Math.abs(gesture.lastPointerY - gesture.startPointerY) >= DRAG_THRESHOLD;
+        renderDragPosition(top);
+    };
+
+    /**
+     * Chooses the state a finished drag settles in: one step in the swipe
+     * direction for a deliberate swipe, otherwise the nearest snap point.
+     */
+    const releasedState = (): DrawerState => {
+        const movement = gesture.lastPointerY - gesture.startPointerY;
+
+        if (Math.abs(movement) >= SWIPE_THRESHOLD) {
+            return adjacentState(currentState(), movement > 0 ? 1 : -1);
+        }
+
+        return closestState(Number.parseFloat(panel.style.top) || gesture.startPanelTop);
     };
 
     /**
@@ -137,21 +209,11 @@ function mountDrawer(root: HTMLElement): void {
      * @param event Pointer event ending the captured interaction.
      */
     const endDrag = (event: PointerEvent): void => {
-        if (root.dataset.drawerDragging !== 'true') {
+        if (!isDragging()) {
             return;
         }
 
-        const movement = lastPointerY - pointerStartY;
-        const currentTop = Number.parseFloat(panel.style.top) || drawerStartTop;
-        let state = closestState(currentTop);
-
-        if (Math.abs(movement) >= 48) {
-            const currentIndex = STATES.indexOf(currentState());
-            const direction = movement > 0 ? 1 : -1;
-            const targetIndex = Math.min(STATES.length - 1, Math.max(0, currentIndex + direction));
-
-            state = STATES[targetIndex];
-        }
+        const state = releasedState();
 
         delete root.dataset.drawerDragging;
 
@@ -168,17 +230,30 @@ function mountDrawer(root: HTMLElement): void {
      * @param event Keyboard input received by the drawer handle.
      */
     const moveWithKeyboard = (event: KeyboardEvent): void => {
-        const currentIndex = STATES.indexOf(currentState());
+        const step = KEYBOARD_STEPS.get(event.key);
 
-        if (event.key === 'ArrowUp') {
-            event.preventDefault();
-            setState(STATES[Math.max(0, currentIndex - 1)]);
+        if (step === undefined) {
+            return;
         }
 
-        if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setState(adjacentState(currentState(), step));
+    };
+
+    /**
+     * Toggles between split and expanded, unless the click ends a drag.
+     *
+     * @param event Click produced by the drawer handle.
+     */
+    const toggle = (event: MouseEvent): void => {
+        if (gesture.didDrag) {
             event.preventDefault();
-            setState(STATES[Math.min(STATES.length - 1, currentIndex + 1)]);
+            gesture.didDrag = false;
+
+            return;
         }
+
+        setState(toggledState(currentState()));
     };
 
     handle.addEventListener('pointerdown', beginDrag);
@@ -186,18 +261,7 @@ function mountDrawer(root: HTMLElement): void {
     handle.addEventListener('pointerup', endDrag);
     handle.addEventListener('pointercancel', endDrag);
     handle.addEventListener('keydown', moveWithKeyboard);
-    handle.addEventListener('click', (event: MouseEvent) => {
-        if (didDrag) {
-            event.preventDefault();
-            didDrag = false;
-
-            return;
-        }
-
-        const state = currentState();
-
-        setState(state === 'expanded' ? 'split' : state === 'split' ? 'expanded' : 'split');
-    });
+    handle.addEventListener('click', toggle);
 }
 
 document.querySelectorAll<HTMLElement>('[data-drawer]').forEach(mountDrawer);

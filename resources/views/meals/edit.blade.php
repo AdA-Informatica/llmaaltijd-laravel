@@ -1,9 +1,9 @@
 @extends('layouts.app', ['title' => __('ui.meals.edit').' · '.config('app.name')])
 
-@section('body-class', 'bg-white')
+@section('hide-tab-bar', true)
 
 @section('content')
-    <x-meal-planning-page :title="__('ui.meals.edit')">
+    <x-page :title="$meal->name" :back="route('meals.index')" :back-label="__('ui.week_planning.back_meals')" width="narrow">
         <livewire:meal-form :meal="$meal" />
-    </x-meal-planning-page>
+    </x-page>
 @endsection

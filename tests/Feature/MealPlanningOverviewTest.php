@@ -29,7 +29,8 @@ final class MealPlanningOverviewTest extends TestCase
         $view = $this->blade('<x-weekly-progress />');
 
         $view->assertSeeText($heading);
-        $view->assertSeeInOrder(['aria-current="date"', $today], false);
+        [$weekday, $day] = explode(' ', $today);
+        $view->assertSeeInOrder(['aria-current="date"', $weekday, $day], false);
         $view->assertSeeText(['Geen maaltijd gepland voor deze dag.']);
     }
 
@@ -50,7 +51,7 @@ final class MealPlanningOverviewTest extends TestCase
 
         $view = $this->view('meals.index', ['meals' => new Collection]);
 
-        $view->assertSeeInOrder(['Deze week', 'Week plannen', 'Maaltijd maken']);
+        $view->assertSeeInOrder(['Week plannen', 'Nieuwe maaltijd', 'Deze week', 'Mijn maaltijden']);
         $view->assertSee(route('meals.weeks.create'))->assertSee(route('meals.create'));
         $view->assertDontSeeText(['Your saved meals', 'Slim voorbereid']);
     }

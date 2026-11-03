@@ -42,6 +42,16 @@ final class MealForm extends Component
             ->all();
     }
 
+    /**
+     * Accepts Dutch decimal commas ("1,5") in quantities.
+     */
+    public function updatedIngredients(mixed $value, string $key): void
+    {
+        if (str_ends_with($key, '.quantity') && is_string($value)) {
+            data_set($this->ingredients, $key, str_replace(',', '.', trim($value)));
+        }
+    }
+
     public function addIngredient(): void
     {
         if (count($this->ingredients) >= 20) {

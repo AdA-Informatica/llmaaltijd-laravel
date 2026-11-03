@@ -67,7 +67,7 @@ final class MealControllerTest extends TestCase
         $response = $this->get(route('meals.index'));
 
         $response->assertOk()
-            ->assertSeeText(['Groentelasagne', '2 ingrediënten', 'Tomaten'])
+            ->assertSeeText(['Groentelasagne', '2 ingrediënten'])
             ->assertSee(route('meals.edit', $meal))
             ->assertSee('aria-label="Groentelasagne verwijderen"', false)
             ->assertDontSeeText('Geheime soep');

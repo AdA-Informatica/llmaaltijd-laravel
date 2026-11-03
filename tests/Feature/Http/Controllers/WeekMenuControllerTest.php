@@ -242,6 +242,20 @@ final class WeekMenuControllerTest extends TestCase
             ->assertViewHas('mealsByDay', fn ($days): bool => $days->keys()->all() === ['Monday', 'Friday']);
     }
 
+    public function test_dashboard_shows_todays_planned_meal_with_amounts_for_its_portions(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-28 12:00:00', 'Europe/Amsterdam'));
+        $user = $this->createUser();
+        app(WeekMenuService::class)->save($user, $this->payload($this->createMeal($user), ['prep_date' => '2026-12-28']));
+        $this->withoutVite();
+
+        $response = $this->actingAs($user)->get(route('home.index'));
+
+        $response->assertOk()
+            ->assertSeeTextInOrder(['Vandaag', 'Tomatensoep', '2 porties', 'Tomaten 200', 'Bouillon 60'])
+            ->assertSeeText('Vandaag is je voorbereidingsdag.');
+    }
+
     private function createUser(): User
     {
         $user = User::factory()->create();

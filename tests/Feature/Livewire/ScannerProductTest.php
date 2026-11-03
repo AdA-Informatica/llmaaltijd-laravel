@@ -124,7 +124,7 @@ final class ScannerProductTest extends TestCase
             ->assertSet('product', null)
             ->assertSet('error', null)
             ->assertSet('form.barcode', '')
-            ->assertSeeText('Scan een barcode om de voedingswaarden te zien.');
+            ->assertSeeText('Richt je camera op een barcode om de voedingswaarden te zien.');
     }
 
     public function test_known_nova_group_is_shown_without_estimate_label(): void

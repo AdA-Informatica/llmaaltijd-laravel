@@ -26,13 +26,13 @@
         </p>
     @enderror
 
-    <div wire:loading.flex wire:target="search" class="flex-col gap-2" role="status" aria-label="{{ __('ui.products.loading') }}">
+    <div wire:loading.flex wire:target="search,searchCategory" class="flex-col gap-2" role="status" aria-label="{{ __('ui.products.loading') }}">
         @foreach (range(1, 4) as $placeholder)
             <div class="h-20 animate-pulse rounded-2xl bg-slate-200/70"></div>
         @endforeach
     </div>
 
-    <div wire:loading.remove wire:target="search">
+    <div wire:loading.remove wire:target="search,searchCategory">
         @if ($error !== null)
             <x-bladewind::alert type="error" :show_close_icon="false">{{ $error }}</x-bladewind::alert>
         @elseif ($products === null)
@@ -58,6 +58,21 @@
             </x-card>
         @else
             <h2 class="mb-3 text-lg font-semibold text-slate-900">{{ __('ui.products.results') }}</h2>
+            @if ($categoryPills !== [])
+                <div class="mb-4 flex gap-2 overflow-x-auto pb-1" aria-label="Productcategorieën">
+                    @foreach ($categoryPills as $category)
+                        <button
+                            type="button"
+                            wire:click="searchCategory('{{ $category['value'] }}')"
+                            wire:loading.attr="disabled"
+                            wire:target="searchCategory('{{ $category['value'] }}')"
+                            class="shrink-0 rounded-full bg-primary-50 px-3 py-1 text-sm font-medium text-primary-800 transition hover:bg-primary-100 disabled:cursor-wait disabled:opacity-50"
+                        >
+                            {{ $category['label'] }}
+                        </button>
+                    @endforeach
+                </div>
+            @endif
             <ul class="grid gap-3 lg:grid-cols-2">
                 @foreach ($products as $product)
                     @php($isSaved = in_array($product['barcode'], $savedBarcodes, true))

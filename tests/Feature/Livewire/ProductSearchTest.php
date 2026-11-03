@@ -44,7 +44,7 @@ final class ProductSearchTest extends TestCase
     public function test_search_shows_python_results_in_the_returned_order(): void
     {
         Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([
-            $this->pythonProduct('8711111111111', 'Yoghurt naturel', total: 82),
+            $this->pythonProduct('8711111111111', 'Yoghurt naturel', total: 82, categories: ['en:yogurts', 'en:breakfast-foods']),
             $this->pythonProduct('8722222222222', 'Yoghurt aardbei', total: 41),
             $this->pythonProduct('8733333333333', 'Yoghurt drank', total: null),
         ])]);
@@ -59,8 +59,27 @@ final class ProductSearchTest extends TestCase
             ->assertSeeText('Goed')
             ->assertSeeText('Matig')
             ->assertSeeText('Geen score')
+            ->assertSeeTextInOrder(['Yogurts', 'Breakfast foods'])
             ->assertSeeText('Toevoegen aan mijn producten');
         Http::assertSent(fn (Request $request): bool => $request->url() === self::PYTHON_URL.'/products/search?q=yoghurt');
+    }
+
+    public function test_category_pill_searches_python_with_the_selected_category(): void
+    {
+        Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([
+            $this->pythonProduct('8711111111111', 'Yoghurt naturel', total: 82),
+        ])]);
+
+        Livewire::test(ProductSearch::class)
+            ->set('form.searchTerm', 'yoghurt')
+            ->call('search')
+            ->call('searchCategory', 'yogurts')
+            ->assertSet('category', 'yogurts')
+            ->assertSeeText('Yoghurt naturel');
+
+        Http::assertSent(fn (Request $request): bool =>
+            $request->url() === self::PYTHON_URL.'/products/search?q=yoghurt&category=yogurts'
+        );
     }
 
     public function test_search_result_can_be_added_to_the_users_catalog(): void
@@ -204,12 +223,12 @@ final class ProductSearchTest extends TestCase
      *
      * @return array<string, mixed>
      */
-    private function pythonProduct(string $barcode, string $name, ?int $total): array
+    private function pythonProduct(string $barcode, string $name, ?int $total, array $categories = ['en:yogurts']): array
     {
         return [
             'code' => $barcode,
             'product_name' => $name,
-            'categories_tags' => ['en:yogurts'],
+            'categories_tags' => $categories,
             'nutriments' => [
                 'energy-kcal_100g' => 60.0,
                 'proteins_100g' => 4.0,

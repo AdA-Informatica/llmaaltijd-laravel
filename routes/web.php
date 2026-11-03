@@ -10,8 +10,8 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MealController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ScannerController;
+use App\Http\Controllers\WeekMenuController;
 use Illuminate\Support\Facades\Route;
-
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
@@ -38,6 +38,10 @@ Route::middleware('auth')->group(function (): void {
         ->only(['index', 'show'])
         ->names('products')
         ->where(['product' => '[0-9]{8,14}']);
+
+    Route::resource('meals/weeks', WeekMenuController::class)
+        ->only(['create', 'store', 'edit', 'update'])
+        ->names('meals.weeks');
 
     Route::resource('meals', MealController::class)
         ->names('meals');

@@ -35,12 +35,8 @@ final class Product extends Model
     protected function casts(): array
     {
         return [
-            'categories' => 'array',
             'nova_groups' => 'integer',
             'nova_estimated' => 'boolean',
-            'nutriments' => 'array',
-            'nutrients' => 'array',
-            'prep_score' => 'array',
         ];
     }
 }

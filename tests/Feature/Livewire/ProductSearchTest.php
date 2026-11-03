@@ -86,6 +86,25 @@ final class ProductSearchTest extends TestCase
         $user->delete();
     }
 
+    public function test_saved_products_are_listed_and_marked_as_saved_in_search_results(): void
+    {
+        $user = User::factory()->create();
+        $product = $user->products()->create(['barcode' => '8711111111111', 'name' => 'Yoghurt naturel']);
+        Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([$this->pythonProduct('8711111111111', 'Yoghurt naturel', 82)])]);
+
+        $component = Livewire::actingAs($user)->test(ProductSearch::class);
+
+        $component->assertSet('savedBarcodes', ['8711111111111'])
+            ->assertSeeText(['Mijn producten', 'Yoghurt naturel'])
+            ->set('form.searchTerm', 'yoghurt')
+            ->call('search')
+            ->assertSeeText('Bewaard')
+            ->assertDontSeeText('Toevoegen aan mijn producten');
+
+        $product->delete();
+        $user->delete();
+    }
+
     public function test_search_without_results_shows_empty_message(): void
     {
         Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([])]);

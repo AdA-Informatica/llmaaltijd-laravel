@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Livewire;
 
-use App\Enums\PrepDay;
 use App\Models\Meal;
 use App\Models\Product;
 use App\Models\User;
@@ -21,17 +20,11 @@ final class MealForm extends Component
 
     public string $name = '';
 
-    public string $servings = '';
-
-    public string $prepDay = '';
-
     /** @var list<array{product_id: string, quantity: string, unit: string}> */
     public array $ingredients = [];
 
     public function mount(?Meal $meal = null): void
     {
-        $this->ingredients = [['product_id' => '', 'quantity' => '', 'unit' => 'g']];
-
         if ($meal === null) {
             return;
         }
@@ -39,8 +32,6 @@ final class MealForm extends Component
         $meal = $this->user()->meals()->findOrFail($meal->getKey());
         $this->mealId = (string) $meal->getKey();
         $this->name = (string) $meal->name;
-        $this->servings = (string) $meal->servings;
-        $this->prepDay = $meal->prep_day?->value ?? '';
         $this->ingredients = collect($meal->products ?? [])
             ->map(fn (array $product): array => [
                 'product_id' => (string) ($product['product_id'] ?? ''),
@@ -49,9 +40,15 @@ final class MealForm extends Component
             ])
             ->values()
             ->all();
+    }
 
-        if ($this->ingredients === []) {
-            $this->ingredients = [['product_id' => '', 'quantity' => '', 'unit' => 'g']];
+    /**
+     * Accepts Dutch decimal commas ("1,5") in quantities.
+     */
+    public function updatedIngredients(mixed $value, string $key): void
+    {
+        if (str_ends_with($key, '.quantity') && is_string($value)) {
+            data_set($this->ingredients, $key, str_replace(',', '.', trim($value)));
         }
     }
 
@@ -66,7 +63,7 @@ final class MealForm extends Component
 
     public function removeIngredient(int $index): void
     {
-        if (count($this->ingredients) <= 1 || ! array_key_exists($index, $this->ingredients)) {
+        if (! array_key_exists($index, $this->ingredients)) {
             return;
         }
 
@@ -110,8 +107,6 @@ final class MealForm extends Component
         $validated = $this->validate(
             [
                 'name' => ['required', 'string', 'max:100'],
-                'servings' => ['required', 'integer', 'min:1', 'max:50'],
-                'prepDay' => ['required', Rule::enum(PrepDay::class)],
                 'ingredients' => ['required', 'array', 'min:1', 'max:20'],
                 'ingredients.*.product_id' => ['required', 'string', 'max:50'],
                 'ingredients.*.quantity' => ['required', 'numeric', 'min:1', 'max:10000'],
@@ -119,9 +114,6 @@ final class MealForm extends Component
             ],
             [
                 'name.required' => __('messages.validation.meal_name_required'),
-                'servings.required' => __('messages.validation.servings_required'),
-                'servings.integer' => __('messages.validation.servings_integer'),
-                'prepDay.required' => __('messages.validation.prep_day_required'),
                 'ingredients.required' => __('messages.validation.ingredients_required'),
                 'ingredients.min' => __('messages.validation.ingredients_required'),
                 'ingredients.*.product_id.required' => __('messages.validation.ingredient_product_required'),
@@ -174,8 +166,6 @@ final class MealForm extends Component
 
         $attributes = [
             'name' => trim($validated['name']),
-            'servings' => (int) $validated['servings'],
-            'prep_day' => $validated['prepDay'],
             'products' => $mealProducts,
             'nutriments' => $calculator->total($ingredientsForCalculation),
         ];
@@ -230,7 +220,6 @@ final class MealForm extends Component
             'productOptions' => $productOptions,
             'ingredientDetails' => $ingredientDetails,
             'totalNutriments' => $calculator->total($ingredientsForCalculation),
-            'prepDays' => PrepDay::options(),
         ]);
     }
 
@@ -253,5 +242,4 @@ final class MealForm extends Component
 
         return is_array($nutrients) ? $nutrients : [];
     }
-
 }

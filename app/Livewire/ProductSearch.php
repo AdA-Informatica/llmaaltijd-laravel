@@ -42,10 +42,17 @@ final class ProductSearch extends Component
     public array $savedBarcodes = [];
 
     /**
-     * Restores the search from the URL, from the session when possible.
+     * Loads the saved barcodes and restores the search from the URL, from the
+     * session when possible.
      */
     public function mount(PythonService $pythonService): void
     {
+        $user = auth()->user();
+
+        $this->savedBarcodes = $user instanceof User
+            ? $user->products()->pluck('barcode')->map(fn (mixed $barcode): string => (string) $barcode)->all()
+            : [];
+
         if ($this->query === '') {
             return;
         }
@@ -91,9 +98,7 @@ final class ProductSearch extends Component
 
     public function addToCatalog(string $barcode, PythonService $pythonService, ProductCatalogService $catalog): void
     {
-        $user = auth()->user();
-
-        abort_unless($user instanceof User, 403);
+        $user = $this->user();
 
         try {
             $product = $pythonService->findProductWithPrepScore($barcode);
@@ -116,6 +121,19 @@ final class ProductSearch extends Component
 
     public function render(): View
     {
-        return view('livewire.product-search');
+        $user = auth()->user();
+
+        return view('livewire.product-search', [
+            'savedProducts' => $this->products === null && $user instanceof User ? $user->products()->orderBy('name')->get() : collect(),
+        ]);
+    }
+
+    private function user(): User
+    {
+        $user = auth()->user();
+
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 }

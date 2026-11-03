@@ -42,6 +42,11 @@ final class User extends Authenticatable
         return $this->hasMany(Meal::class);
     }
 
+    public function weekMenus(): HasMany
+    {
+        return $this->hasMany(WeekMenu::class);
+    }
+
     /**
      * Get the attributes that should be cast.
      *

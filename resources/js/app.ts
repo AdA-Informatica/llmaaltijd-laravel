@@ -1,10 +1,36 @@
 /**
  * Application-level browser behavior that is not owned by a reusable Blade
- * component. Currently this module manages dynamic meal ingredient rows.
+ * or Livewire component. Meal ingredient rows are managed by the MealForm
+ * Livewire component.
+ *
+ * Registers the Alpine components behind <x-date-input> and <x-select-input>:
+ * phones and tablets get the native control (the platform picker), screens
+ * from Tailwind's lg breakpoint up get the BladewindUI control. Both edit one
+ * value, which the Blade component exposes through x-modelable and a hidden
+ * form field.
  */
 
-/** Form controls whose names are reindexed before Laravel receives them. */
-type NamedFormControl = HTMLInputElement | HTMLSelectElement;
+/** The subset of Alpine's magic properties these components use. */
+interface AlpineMagics {
+    $refs: Record<string, HTMLElement>;
+    $watch(property: string, callback: (value: unknown) => void): void;
+}
+
+interface AlpineGlobal {
+    data(name: string, callback: (...args: string[]) => object): void;
+}
+
+/** An Alpine data object whose methods can use Alpine's magic properties. */
+type AlpineComponent<State> = State & ThisType<State & AlpineMagics>;
+
+declare global {
+    interface Window {
+        Alpine: AlpineGlobal;
+    }
+}
+
+/** Matches Tailwind's lg breakpoint, where the tab bar becomes the top bar. */
+const desktopQuery = window.matchMedia('(min-width: 64rem)');
 
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -13,185 +39,126 @@ if ('serviceWorker' in navigator) {
 }
 
 /**
- * Finds required markup and reports a useful selector if Blade and TypeScript
- * drift apart.
+ * Points the BladewindUI control at the visible field label, because the
+ * label's for attribute targets the native control.
  *
- * @param root Element containing the required descendant.
- * @param selector Selector relative to the root.
+ * @param control BladewindUI element that receives focus.
+ * @param labelId Id of the field label.
  */
-function requiredElement<T extends Element>(root: ParentNode, selector: string): T {
-    const element = root.querySelector<T>(selector);
-
-    if (element === null) {
-        throw new Error(`Application element is missing: ${selector}`);
+function labelDesktopControl(control: Element | null, labelId: string): void {
+    if (labelId !== '' && document.getElementById(labelId) !== null) {
+        control?.setAttribute('aria-labelledby', labelId);
     }
-
-    return element;
 }
 
-const mealForm = document.querySelector<HTMLFormElement>('[data-meal-form]');
+interface ResponsiveDate {
+    value: string;
+    init(): void;
+    desktopInput(): HTMLInputElement | null;
+    pickDesktopDate(event: Event): void;
+    readableValue(): string;
+}
 
-if (mealForm !== null) {
-    const ingredientList = requiredElement<HTMLElement>(mealForm, '[data-ingredient-list]');
-    const ingredientTemplate = requiredElement<HTMLTemplateElement>(mealForm, '[data-ingredient-template]');
-    const addIngredient = requiredElement<HTMLButtonElement>(mealForm, '[data-add-ingredient]');
+/** Short Dutch date shown over the BladewindUI picker, e.g. "zo 15 nov 2026". */
+const readableDate = new Intl.DateTimeFormat('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
-    /** Displays all catalog data for the selected product in a row. */
-    const updateProductDetails = (row: HTMLElement): void => {
-        const select = row.querySelector<HTMLSelectElement>('select[name^="ingredient_product_id_"]');
-        const panel = row.querySelector<HTMLElement>('[data-product-details]');
-        const option = select?.selectedOptions.item(0);
-        const rawInfo = option?.dataset.productInfo;
+/**
+ * A date as yyyy-mm-dd, edited by <input type="date"> or the BladewindUI datepicker.
+ *
+ * @param initialValue Date the field starts with.
+ * @param labelId Id of the label describing the field.
+ */
+function responsiveDate(initialValue: string, labelId: string): AlpineComponent<ResponsiveDate> {
+    return {
+        value: initialValue,
+        init(): void {
+            const input = this.desktopInput();
 
-        if (panel === null || panel === undefined || rawInfo === undefined || rawInfo === '') {
-            panel?.replaceChildren();
-            panel?.classList.add('hidden');
-            return;
-        }
+            labelDesktopControl(input, labelId);
+            input?.setAttribute('readonly', '');
+            input?.setAttribute('aria-description', this.readableValue());
+            this.$watch('value', (value) => {
+                const input = this.desktopInput();
 
-        const product = JSON.parse(rawInfo) as {
-            name?: string;
-            barcode?: string;
-            categories?: string[];
-            ingredients_text?: string|null;
-            nova_groups?: number|null;
-            nova_estimated?: boolean;
-            nutrients?: Record<string, { value: number|null; unit: string; estimated: boolean }>;
-            prep_score?: { total?: number|null; price_status?: string|null };
-        };
+                if (input !== null && input.value !== value) {
+                    input.value = String(value ?? '');
+                }
 
-        panel.replaceChildren();
-        panel.className = 'mt-2 flex w-full basis-full min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto max-[575px]:flex-wrap rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-50 to-white px-2 py-2 shadow-sm';
-        panel.classList.remove('hidden');
-
-        const novaBadge = document.createElement('span');
-        novaBadge.className = 'inline-flex shrink-0 items-center gap-1 rounded-xl bg-violet-100 px-2 py-2 text-xs font-semibold text-violet-800 max-[575px]:basis-full max-[575px]:justify-between';
-        const novaLabel = document.createElement('span');
-        novaLabel.className = 'text-[10px] uppercase tracking-wide text-violet-600';
-        novaLabel.textContent = 'NOVA';
-        const novaValue = document.createElement('span');
-        novaValue.className = 'rounded-lg bg-white px-2 py-1 text-sm text-violet-900 shadow-sm';
-        novaValue.textContent = product.nova_groups?.toString() ?? '-';
-        novaBadge.append(novaLabel, novaValue);
-        if (product.nova_estimated) {
-            const estimate = document.createElement('span');
-            estimate.className = 'rounded-lg bg-amber-100 px-2 py-1 text-[10px] text-amber-800';
-            estimate.textContent = mealForm.dataset.estimatedLabel ?? 'Geschat';
-            novaBadge.append(estimate);
-        }
-        panel.append(novaBadge);
-
-        const nutrients = product.nutrients ?? {};
-        for (const [name, nutrient] of Object.entries(nutrients)) {
-            const tile = document.createElement('div');
-            tile.className = 'min-w-0 flex-1 rounded-xl border border-slate-100 max-[575px]:basis-[30%] max-[575px]:flex-none bg-white px-1.5 py-2 text-center';
-
-            const nutrientName = document.createElement('p');
-            nutrientName.className = 'truncate text-[10px] font-medium capitalize text-slate-500';
-            nutrientName.textContent = name;
-
-            const nutrientValue = document.createElement('p');
-            nutrientValue.className = 'mt-1 whitespace-nowrap text-xs font-semibold text-slate-900';
-            nutrientValue.textContent = nutrient.value === null ? '-' : `${nutrient.value} ${nutrient.unit}`;
-            tile.append(nutrientName, nutrientValue);
-
-            if (nutrient.estimated) {
-                const estimate = document.createElement('p');
-                estimate.className = 'mt-0.5 text-[9px] text-amber-700';
-                estimate.textContent = mealForm.dataset.estimatedLabel ?? 'Geschat';
-                tile.append(estimate);
+                input?.setAttribute('aria-description', this.readableValue());
+            });
+        },
+        desktopInput(): HTMLInputElement | null {
+            return this.$refs.desktop.querySelector<HTMLInputElement>('input.bw-input');
+        },
+        pickDesktopDate(event: Event): void {
+            if (event.target === this.desktopInput()) {
+                this.value = this.desktopInput()?.value ?? '';
             }
+        },
+        readableValue(): string {
+            const [year, month, day] = this.value.split('-').map(Number);
 
-            panel.append(tile);
-        }
+            return year && month && day ? readableDate.format(new Date(year, month - 1, day)) : '';
+        },
     };
+}
 
-    /** Returns the current ingredient rows in their visual order. */
-    const rows = (): HTMLElement[] => [
-        ...ingredientList.querySelectorAll<HTMLElement>('[data-ingredient-row]'),
-    ];
+interface ResponsiveSelect {
+    value: string;
+    init(): void;
+    desktopValue(): HTMLInputElement | null;
+    pullFromDesktop(): void;
+    pushToDesktop(): void;
+}
 
-    /**
-     * Aligns every row's field names, IDs and labels with its current position.
-     * It also prevents the final remaining ingredient from being removed.
-     */
-    const reindexRows = (): void => {
-        rows().forEach((row, index) => {
-            const fields: NamedFormControl[] = [
-                ...row.querySelectorAll<NamedFormControl>(
-                    'input[name], select[name]',
-                ),
-            ];
-
-            fields.forEach((field) => {
-                field.name = field.name.replace(
-                    /ingredient_(product_id|quantity|unit)_.*/,
-                    `ingredient_$1_${index}`,
-                );
-
-                if (field.id.startsWith('ingredient_')) {
-                    field.id = field.id.replace(
-                        /ingredient_(product_id|quantity|unit)_.*/,
-                        `ingredient_$1_${index}`,
-                    );
+/**
+ * One choice from a fixed list, edited by a native <select> or the BladewindUI select.
+ *
+ * BladewindUI's select keeps its choice in a hidden input without firing an
+ * event, so interaction is read back after its own handlers have run, and a
+ * choice made natively is replayed by clicking the matching item.
+ *
+ * @param initialValue Option value the field starts with ('' for none).
+ * @param labelId Id of the label describing the field.
+ */
+function responsiveSelect(initialValue: string, labelId: string): AlpineComponent<ResponsiveSelect> {
+    return {
+        value: initialValue,
+        init(): void {
+            labelDesktopControl(this.$refs.desktop.querySelector('[aria-controls]'), labelId);
+            desktopQuery.addEventListener('change', () => {
+                if (desktopQuery.matches) {
+                    this.pushToDesktop();
                 }
             });
+        },
+        desktopValue(): HTMLInputElement | null {
+            return this.$refs.desktop.querySelector<HTMLInputElement>('input[type="hidden"]');
+        },
+        pullFromDesktop(): void {
+            window.setTimeout(() => {
+                const input = this.desktopValue();
 
-            row.querySelectorAll<HTMLLabelElement>('label[for]').forEach((label) => {
-                label.htmlFor = label.htmlFor.replace(
-                    /ingredient_(product_id|quantity|unit)_.*/,
-                    (match) => match.replace(/_.*/, `_${index}`),
-                );
+                if (input !== null) {
+                    this.value = input.value;
+                }
             });
-        });
-
-        rows().forEach(updateProductDetails);
-
-        const onlyRow = rows().length === 1;
-
-        rows().forEach((row) => {
-            row.querySelectorAll<HTMLButtonElement>('[data-remove-ingredient]').forEach((button) => {
-                button.disabled = onlyRow;
-            });
-        });
-    };
-
-    /**
-     * Removes the clicked ingredient row while preserving at least one row.
-     *
-     * @param event Click delegated from the ingredient list.
-     */
-    const removeIngredient = (event: MouseEvent): void => {
-        if (!(event.target instanceof Element)) {
-            return;
-        }
-
-        const removeButton = event.target.closest<HTMLButtonElement>('[data-remove-ingredient]');
-
-        if (removeButton === null || rows().length === 1) {
-            return;
-        }
-
-        removeButton.closest<HTMLElement>('[data-ingredient-row]')?.remove();
-        reindexRows();
-    };
-
-    /** Adds and focuses a fresh ingredient row from the Blade template. */
-    const addIngredientRow = (): void => {
-        ingredientList.append(ingredientTemplate.content.cloneNode(true));
-        reindexRows();
-        rows().at(-1)?.querySelector<HTMLInputElement>('select[name^="ingredient_product_id_"]')?.focus();
-    };
-
-    ingredientList.addEventListener('click', removeIngredient);
-    ingredientList.addEventListener('change', (event: Event) => {
-        if (event.target instanceof HTMLSelectElement && event.target.name.startsWith('ingredient_product_id_')) {
-            const row = event.target.closest<HTMLElement>('[data-ingredient-row]');
-            if (row !== null) {
-                updateProductDetails(row);
+        },
+        pushToDesktop(): void {
+            if (this.desktopValue()?.value === this.value) {
+                return;
             }
-        }
-    });
-    addIngredient.addEventListener('click', addIngredientRow);
-    reindexRows();
+
+            this.$refs.desktop
+                .querySelector<HTMLElement>(`.bw-select-item[data-value="${CSS.escape(this.value)}"]`)
+                ?.click();
+        },
+    };
 }
+
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('responsiveDate', responsiveDate);
+    window.Alpine.data('responsiveSelect', responsiveSelect);
+});
+
+export {};

@@ -10,11 +10,14 @@ use App\Services\ProductCatalogService;
 use App\Services\PythonService;
 use App\Services\PythonServiceException;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
  * Shows the nutrition values of a scanned product. The barcode arrives from
- * the scanner through an Alpine listener in the component view.
+ * the scanner through an Alpine listener in the component view and is kept in
+ * the URL, so returning to the scanner (for example from the product details)
+ * shows the same product again.
  *
  * @phpstan-import-type ScannedProduct from PythonService
  */
@@ -29,6 +32,21 @@ final class ScannerProduct extends Component
 
     public bool $saved = false;
 
+    #[Url(as: 'barcode', except: '')]
+    public string $scannedBarcode = '';
+
+    /**
+     * Shows the product of a barcode carried in the URL.
+     *
+     * @param  PythonService  $pythonService  Resolved from the container.
+     */
+    public function mount(PythonService $pythonService): void
+    {
+        if ($this->scannedBarcode !== '') {
+            $this->lookupProduct($pythonService, $this->scannedBarcode);
+        }
+    }
+
     /**
      * Validates the scanned barcode and loads the product from Python.
      *
@@ -39,6 +57,7 @@ final class ScannerProduct extends Component
     {
         $this->reset(['product', 'error', 'saved']);
         $this->form->barcode = $barcode;
+        $this->scannedBarcode = $barcode;
 
         $validated = $this->form->validate();
 
@@ -57,7 +76,7 @@ final class ScannerProduct extends Component
     }
 
     /**
-     * Clears the result so a new barcode can be scanned.
+     * Adds the scanned product to the user's own product list.
      */
     public function saveToCatalog(PythonService $pythonService, ProductCatalogService $catalog): void
     {
@@ -89,9 +108,12 @@ final class ScannerProduct extends Component
         $this->saved = true;
     }
 
+    /**
+     * Clears the result so a new barcode can be scanned.
+     */
     public function resetProduct(): void
     {
-        $this->reset(['product', 'error', 'saved']);
+        $this->reset(['product', 'error', 'saved', 'scannedBarcode']);
         $this->form->reset();
         $this->resetValidation();
     }

@@ -12,7 +12,6 @@ use Illuminate\View\View;
 
 final class RegisterController
 {
-
     public function create(): View
     {
         return view('authentication.register');
@@ -25,10 +24,9 @@ final class RegisterController
         User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'password' => Hash::make($validated['password'])
+            'password' => Hash::make($validated['password']),
         ]);
 
         return redirect()->route('login');
     }
-
 }

@@ -15,14 +15,18 @@ final readonly class ProductController
     }
 
     /**
-     * The search term (`?q=`) is passed on so the back link returns to the
-     * same search results.
+     * The back link returns to the scanned result, or to the same search
+     * results when a search term (`?q=`) is passed on.
      */
     public function show(Request $request, string $product): View
     {
+        $fromScanner = $request->query('from') === 'scanner';
+        $searchTerm = $request->string('q')->trim()->toString();
+
         return view('products.show', [
             'barcode' => $product,
-            'searchTerm' => $request->string('q')->trim()->toString(),
+            'backUrl' => $fromScanner ? route('scanner.index', ['barcode' => $product]) : route('products.index', array_filter(['q' => $searchTerm])),
+            'backLabel' => $fromScanner ? __('ui.scanner.back') : __('ui.products.back'),
         ]);
     }
 }

@@ -9,17 +9,18 @@
     };
 @endphp
 
+{{-- Score and band are both written out, so the colour is never the only signal. --}}
 <span {{ $attributes->class([
-    'inline-flex shrink-0 flex-col items-center rounded-xl px-3 py-2 text-center',
-    'bg-emerald-100 text-emerald-800' => $band === 'good',
-    'bg-amber-100 text-amber-800' => $band === 'moderate',
+    'inline-flex size-14 shrink-0 flex-col items-center justify-center rounded-xl text-center',
+    'bg-primary-100 text-primary-800' => $band === 'good',
+    'bg-amber-100 text-amber-900' => $band === 'moderate',
     'bg-red-100 text-red-800' => $band === 'poor',
-    'bg-slate-100 text-slate-500' => $band === null,
+    'bg-slate-100 text-slate-600' => $band === null,
 ]) }}>
     @if ($total === null)
-        <span class="text-xs font-semibold">{{ __('ui.prep_score.no_score') }}</span>
+        <span class="px-1 text-[11px] leading-tight font-semibold">{{ __('ui.prep_score.no_score') }}</span>
     @else
-        <span class="text-2xl font-bold leading-none">{{ $total }}</span>
-        <span class="mt-1 text-xs font-semibold">{{ __("ui.prep_score.bands.{$band}") }}</span>
+        <span class="text-xl leading-none font-bold tabular-nums">{{ $total }}</span>
+        <span class="mt-0.5 text-[11px] leading-none font-semibold">{{ __("ui.prep_score.bands.{$band}") }}</span>
     @endif
 </span>

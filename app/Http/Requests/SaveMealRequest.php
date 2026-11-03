@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use App\Enums\PrepDay;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -45,8 +44,6 @@ final class SaveMealRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100'],
-            'servings' => ['required', 'integer', 'min:1', 'max:50'],
-            'prep_day' => ['required', Rule::enum(PrepDay::class)],
             'ingredients' => ['required', 'array', 'min:1', 'max:20'],
             'ingredients.*.product_id' => ['required', 'string', 'max:50'],
             'ingredients.*.quantity' => ['required', 'numeric', 'min:1', 'max:10000'],
@@ -59,9 +56,6 @@ final class SaveMealRequest extends FormRequest
     {
         return [
             'name.required' => __('messages.validation.meal_name_required'),
-            'servings.required' => __('messages.validation.servings_required'),
-            'servings.integer' => __('messages.validation.servings_integer'),
-            'prep_day.required' => __('messages.validation.prep_day_required'),
             'ingredients.required' => __('messages.validation.ingredients_required'),
             'ingredients.min' => __('messages.validation.ingredients_required'),
             'ingredients.*.product_id.required' => __('messages.validation.ingredient_product_required'),

@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Http;
  *     brand: string|null,
  *     serving: Serving,
  *     categories: list<string>,
+ *     category_names: array<string, string>,
  *     ingredients_text: string|null,
  *     nutrients: array<string, Nutrient>,
  *     nova: Nova
@@ -41,6 +42,7 @@ use Illuminate\Support\Facades\Http;
  *     brand: string|null,
  *     serving: Serving,
  *     categories: list<string>,
+ *     category_names: array<string, string>,
  *     ingredients_text: string|null,
  *     nova_groups: int|null,
  *     nova_estimated: bool,
@@ -354,6 +356,11 @@ final readonly class PythonService
                 is_array($product['categories_tags'] ?? null) ? $product['categories_tags'] : [],
                 'is_string',
             )),
+            'category_names' => array_filter(
+                is_array($product['category_names'] ?? null) ? $product['category_names'] : [],
+                static fn (mixed $name, mixed $tag): bool => is_string($tag) && is_string($name) && trim($name) !== '',
+                ARRAY_FILTER_USE_BOTH,
+            ),
             'ingredients_text' => is_string($product['ingredients_text'] ?? null) ? trim($product['ingredients_text']) : null,
             'nova_groups' => is_numeric($product['nova_group'] ?? null) ? (int) $product['nova_group'] : null,
             'nova_estimated' => in_array('nova_group', $estimatedFields, true)

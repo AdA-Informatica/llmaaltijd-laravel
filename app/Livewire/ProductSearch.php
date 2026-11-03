@@ -177,7 +177,7 @@ final class ProductSearch extends Component
                 }
 
                 $categories[$value] = [
-                    'label' => $this->categoryLabel($category),
+                    'label' => $product['category_names'][$category] ?? $this->categoryLabel($category),
                     'value' => $value,
                     'relevance' => $this->categoryRelevance($value, $query),
                 ];
@@ -197,6 +197,9 @@ final class ProductSearch extends Component
         ));
     }
 
+    /**
+     * Fallback label for a category without a Dutch name in Open Food Facts.
+     */
     private function categoryLabel(string $category): string
     {
         $label = str_contains($category, ':') ? substr($category, strrpos($category, ':') + 1) : $category;

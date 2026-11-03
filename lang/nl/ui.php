@@ -29,6 +29,7 @@ return [
         'unknown' => 'Onbekend',
         'back' => 'Terug',
         'close' => 'Sluiten',
+        'select_date' => 'Kies een datum',
         'loading' => 'Bezig met laden…',
     ],
     'account' => [

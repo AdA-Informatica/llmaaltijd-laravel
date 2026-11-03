@@ -67,6 +67,7 @@ final class WeeklyPlanningCalendarTest extends TestCase
             ->assertSeeText('Deze week')
             ->assertSet('datePicker', '2026-10-28')
             ->assertSee('value="2026-10-28"', false)
+            ->assertSee('Januari')
             ->assertSee('Maandag')
             ->assertDontSee('bladewind::bladewind.')
             ->assertSee('datetime="2026-10-28"', false)

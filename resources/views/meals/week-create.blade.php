@@ -5,6 +5,7 @@
 @section('content')
     @php
         $selectedEntries = collect(old('entries', $formEntries))->keyBy('day');
+        $mealOptions = $meals->mapWithKeys(fn ($meal): array => [(string) $meal->getKey() => $meal->name])->all();
         $weekStart = \Carbon\CarbonImmutable::parse($week->week_start)->locale('nl');
         $weekEnd = $weekStart->addDays(6);
     @endphp
@@ -41,7 +42,7 @@
                 </nav>
 
                 <x-field class="mt-4" :label="__('ui.week_planning.prep_day')" for="prep_date" :hint="__('ui.week_planning.prep_day_hint')" error="prep_date">
-                    <input id="prep_date" name="prep_date" type="date" value="{{ old('prep_date', $week->prep_date) }}" required @error('prep_date') aria-invalid="true" @enderror class="app-control w-full">
+                    <x-date-input id="prep_date" name="prep_date" :value="old('prep_date', $week->prep_date)" :invalid="$errors->has('prep_date')" />
                 </x-field>
             </x-card>
 
@@ -70,13 +71,14 @@
                                 </h3>
                                 <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
                                     <div class="min-w-0">
-                                        <label for="entries_{{ $index }}_meal" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('ui.week_planning.meal') }}<span class="sr-only"> {{ $label }}</span></label>
-                                        <select id="entries_{{ $index }}_meal" name="entries[{{ $index }}][meal_id]" class="bw-raw-select w-full">
-                                            <option value="">{{ __('ui.week_planning.no_meal') }}</option>
-                                            @foreach ($meals as $meal)
-                                                <option value="{{ $meal->getKey() }}" @selected(($entry['meal_id'] ?? '') === (string) $meal->getKey())>{{ $meal->name }}</option>
-                                            @endforeach
-                                        </select>
+                                        <label id="entries_{{ $index }}_meal-label" for="entries_{{ $index }}_meal" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('ui.week_planning.meal') }}<span class="sr-only"> {{ $label }}</span></label>
+                                        <x-select-input
+                                            :id="'entries_'.$index.'_meal'"
+                                            :name="'entries['.$index.'][meal_id]'"
+                                            :options="$mealOptions"
+                                            :selected="$entry['meal_id'] ?? ''"
+                                            :placeholder="__('ui.week_planning.no_meal')"
+                                        />
                                     </div>
                                     <div>
                                     <span id="entries_{{ $index }}_portions" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('ui.week_planning.portions') }}</span>

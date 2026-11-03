@@ -20,8 +20,8 @@
                 <x-bladewind::icon name="chevron-left" class="size-5" />
             </button>
 
-            <label for="planning_date" class="sr-only">{{ __('ui.week_planning.select_date') }}</label>
-            <input id="planning_date" type="date" wire:model.live="datePicker" value="{{ $datePicker }}" class="app-control min-h-11 min-w-0 flex-1 sm:w-44 sm:flex-none">
+            <label id="planning_date-label" for="planning_date" class="sr-only">{{ __('ui.week_planning.select_date') }}</label>
+            <x-date-input id="planning_date" wire:model.live="datePicker" :value="$datePicker" class="flex-1 sm:w-48 sm:flex-none" />
 
             <button type="button" wire:key="next-week" wire:click="nextWeek" wire:loading.attr="disabled" class="flex size-11 shrink-0 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 disabled:opacity-50" aria-label="{{ __('ui.week_planning.next_week') }}">
                 <x-bladewind::icon name="chevron-right" class="size-5" />

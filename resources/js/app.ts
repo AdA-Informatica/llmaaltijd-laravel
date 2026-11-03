@@ -32,6 +32,12 @@ declare global {
 /** Matches Tailwind's lg breakpoint, where the tab bar becomes the top bar. */
 const desktopQuery = window.matchMedia('(min-width: 64rem)');
 
+if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js');
+    });
+}
+
 /**
  * Points the BladewindUI control at the visible field label, because the
  * label's for attribute targets the native control.

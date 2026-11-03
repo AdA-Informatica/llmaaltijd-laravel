@@ -184,13 +184,13 @@ return [
     ],
     'prep_score' => [
         'title' => 'Prep-score',
-        'explanation' => 'Hoe gezond dit product is, op basis van de voedingswaarden per 100 gram.',
+        'explanation' => 'Hoe gezond dit product is. Elk product begint op 100: het verliest punten op wat je moet beperken en krijgt punten voor wat goed voor je is.',
         'no_score' => 'Geen score',
         'insufficient_data' => 'Er zijn te weinig voedingswaarden bekend om een score te berekenen.',
         'based_on_estimates' => 'Deze score is deels gebaseerd op geschatte waarden.',
         'factors_title' => 'Opbouw van de score',
         'out_of' => ':score / 100',
-        'weight' => 'weging :weight',
+        'points' => ':points punten',
         'bands' => [
             'good' => 'Goed',
             'moderate' => 'Matig',
@@ -203,6 +203,8 @@ return [
             'energy' => 'Energie',
             'protein_energy_ratio' => 'Eiwit (aandeel van energie)',
             'fiber' => 'Vezels',
+            'nova' => 'Bewerking (NOVA)',
+            'fruits_vegetables_legumes' => 'Groente, fruit en peulvruchten',
         ],
         'factor_values' => [
             'sugars' => ':value g per 100 g',
@@ -211,6 +213,11 @@ return [
             'energy' => ':value kcal per 100 g',
             'protein_energy_ratio' => ':value% van de energie',
             'fiber' => ':value g per 100 g',
+            'nova' => 'NOVA-groep :value',
+            'fruits_vegetables_legumes' => ':value% van het product',
+        ],
+        'notes' => [
+            'natural_sugars' => 'Onbewerkt product: natuurlijke suikers tellen niet mee.',
         ],
         'price_status' => [
             'not_used' => 'Prijs telt nog niet mee in de score.',

@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Http;
  *     nutrients: array<string, Nutrient>,
  *     nova: Nova
  * }
- * @phpstan-type PrepScoreFactor array{key: string, value: float|null, score: int, weight: int, estimated: bool}
+ * @phpstan-type PrepScoreFactor array{key: string, value: float|null, score: int, weight: int, points: int, estimated: bool, note: string|null}
  * @phpstan-type PrepScore array{
  *     total: int|null,
  *     based_on_estimates: bool,
@@ -256,7 +256,9 @@ final readonly class PythonService
                         'value' => is_numeric($factor['value'] ?? null) ? (float) $factor['value'] : null,
                         'score' => (int) ($factor['score'] ?? 0),
                         'weight' => (int) ($factor['weight'] ?? 0),
+                        'points' => (int) ($factor['points'] ?? 0),
                         'estimated' => ($factor['estimated'] ?? false) === true,
+                        'note' => is_string($factor['note'] ?? null) ? $factor['note'] : null,
                     ],
                     array_filter($factors, fn (mixed $factor): bool => is_array($factor) && is_string($factor['key'] ?? null)),
                 )),

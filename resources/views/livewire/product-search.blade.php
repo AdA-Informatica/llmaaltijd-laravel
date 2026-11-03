@@ -33,7 +33,7 @@
             <ul class="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 @foreach ($products as $product)
                     <li wire:key="product-{{ $product['barcode'] }}" class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
-                        <a href="{{ route('products.show', $product['barcode']) }}" class="flex min-w-0 items-center justify-between gap-4">
+                        <a href="{{ route('products.show', array_filter([$product['barcode'], 'q' => $query])) }}" class="flex min-w-0 items-center justify-between gap-4">
                             <div class="min-w-0">
                                 <p class="truncate font-semibold text-slate-900">{{ $product['name'] ?? __('ui.scanner.unnamed_product') }}</p>
                                 <p class="mt-1 text-sm text-slate-500">{{ __('ui.scanner.barcode', ['barcode' => $product['barcode']]) }}</p>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Http\Controllers;
 
 use App\Models\Meal;
+use App\Models\Product;
 use App\Models\User;
 use App\Models\WeekMenu;
 use App\Services\WeekMenuService;
@@ -18,6 +19,9 @@ final class WeekMenuControllerTest extends TestCase
     /** @var list<string> */
     private array $userIds = [];
 
+    /** @var list<string> */
+    private array $productIds = [];
+
     protected function tearDown(): void
     {
         if ($this->userIds !== []) {
@@ -25,6 +29,8 @@ final class WeekMenuControllerTest extends TestCase
             Meal::query()->whereIn('user_id', $this->userIds)->delete();
             User::query()->whereIn('id', $this->userIds)->delete();
         }
+
+        Product::query()->whereIn('id', $this->productIds)->delete();
 
         parent::tearDown();
     }
@@ -193,7 +199,7 @@ final class WeekMenuControllerTest extends TestCase
     #[TestWith(['entries.0.day', 0, 'entries.0.day'])]
     #[TestWith(['entries.0.day', 8, 'entries.0.day'])]
     #[TestWith(['entries.0.servings', 0, 'entries.0.servings'])]
-    #[TestWith(['entries.0.servings', 51, 'entries.0.servings'])]
+    #[TestWith(['entries.0.servings', WeekMenu::MAX_SERVINGS + 1, 'entries.0.servings'])]
     #[TestWith(['entries.0.servings', 1.5, 'entries.0.servings'])]
     #[TestWith(['entries.0.date', '2027-02-01', 'entries.0'])]
     #[TestWith(['entries.0.name', 'Client snapshot', 'entries.0'])]
@@ -223,26 +229,78 @@ final class WeekMenuControllerTest extends TestCase
         $this->assertSame(0, $user->weekMenus()->count());
     }
 
-    public function test_dashboard_uses_saved_menu_dates_and_planned_portions(): void
+    public function test_dashboard_summarises_this_weeks_planning_nutrition_and_prep_score(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-30 12:00:00', 'Europe/Amsterdam'));
         $user = $this->createUser();
-        $meal = $this->createMeal($user);
-        $payload = $this->payload($meal);
-        $payload['entries'][] = ['day' => 5, 'meal_id' => (string) $meal->getKey(), 'servings' => 6];
-        app(WeekMenuService::class)->save($user, $payload);
-        Meal::factory()->for($user)->create(['name' => 'Niet ingepland']);
+        $soup = $this->createMeal($user, 'Tomatensoep', energy: 300.0, prepScore: 80);
+        $curry = $this->createMeal($user, 'Groentecurry', energy: 100.0, prepScore: 40);
+        app(WeekMenuService::class)->save($user, $this->payload($soup, ['entries' => [
+            ['day' => 1, 'meal_id' => (string) $soup->getKey(), 'servings' => 2],
+            ['day' => 5, 'meal_id' => (string) $curry->getKey(), 'servings' => 6],
+        ]]));
         $this->withoutVite();
 
         $response = $this->actingAs($user)->get(route('home.index'));
 
-        $response->assertOk()->assertViewHas('plannedMealCount', 2)
-            ->assertViewHas('totalServings', 8)
-            ->assertViewHas('uniqueIngredientCount', 2)
-            ->assertViewHas('mealsByDay', fn ($days): bool => $days->keys()->all() === ['Monday', 'Friday']);
+        $response->assertOk()
+            ->assertViewHas('plannedDayCount', 2)
+            ->assertViewHas('portionNutriments', fn (array $nutriments): bool => $nutriments['energy']['value'] === 150.0)
+            ->assertViewHas('prepScore', 60)
+            ->assertSee('Maandag 28 december: Tomatensoep', false)
+            ->assertSee('Vrijdag 1 januari: Groentecurry', false)
+            ->assertSeeTextInOrder([
+                'Planning', '2 van de 7 dagen gepland', 'Nog open: wo 30, do 31, za 2, zo 3',
+                'Volgende week · Week 1 · 2027', 'Nog niet gepland',
+                'Voeding deze week', 'Energie', '150 kcal', 'Prep-score van je ingrediënten',
+            ]);
     }
 
-    public function test_dashboard_shows_todays_planned_meal_with_amounts_for_its_portions(): void
+    public function test_dashboard_shows_the_next_prep_day_with_every_menu_prepared_that_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-24 12:00:00', 'Europe/Amsterdam'));
+        $user = $this->createUser();
+        $soup = $this->createMeal($user);
+        $service = app(WeekMenuService::class);
+        $service->save($user, $this->payload($soup, ['week_start' => '2026-12-21', 'prep_date' => '2026-12-20']));
+        $service->save($user, $this->payload($soup));
+        $service->save($user, $this->payload($soup, ['week_start' => '2027-01-04', 'entries' => [
+            ['day' => 1, 'meal_id' => (string) $soup->getKey(), 'servings' => 3],
+            ['day' => 2, 'meal_id' => (string) $soup->getKey(), 'servings' => 4],
+        ]]));
+        $service->save($user, $this->payload($soup, ['week_start' => '2027-01-11', 'prep_date' => '2027-01-10']));
+        $this->withoutVite();
+
+        $response = $this->actingAs($user)->get(route('home.index'));
+
+        $response->assertOk()
+            ->assertSeeTextInOrder([
+                'Volgende voorbereidingsdag', 'Over 3 dagen · zondag 27 december', '9 porties om te bereiden',
+                'Voorbereiding voor week 53 · 2026', 'Tomatensoep 2 porties',
+                'Voorbereiding voor week 1 · 2027', 'Tomatensoep 7 porties',
+            ])
+            ->assertDontSeeText('Voorbereiding voor week 52')
+            ->assertDontSeeText('Voorbereiding voor week 2');
+    }
+
+    public function test_dashboard_without_plans_invites_to_plan_the_week(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-30 12:00:00', 'Europe/Amsterdam'));
+        $this->withoutVite();
+
+        $response = $this->actingAs($this->createUser())->get(route('home.index'));
+
+        $response->assertOk()
+            ->assertViewHas('prepScore', null)
+            ->assertSeeText([
+                'Je hebt nog geen voorbereidingsdag gepland.',
+                'Je hebt voor deze week nog niets gepland.',
+                'Plan maaltijden voor deze week om hier je voedingswaarden te zien.',
+            ])
+            ->assertSee(route('meals.weeks.create', ['week_start' => '2026-12-28']), false);
+    }
+
+    public function test_dashboard_calendar_shows_todays_meal_and_prep_with_amounts_for_its_portions(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-28 12:00:00', 'Europe/Amsterdam'));
         $user = $this->createUser();
@@ -252,8 +310,34 @@ final class WeekMenuControllerTest extends TestCase
         $response = $this->actingAs($user)->get(route('home.index'));
 
         $response->assertOk()
-            ->assertSeeTextInOrder(['Vandaag', 'Tomatensoep', '2 porties', 'Tomaten 200', 'Bouillon 60'])
-            ->assertSeeText('Vandaag is je voorbereidingsdag.');
+            ->assertSeeTextInOrder(['Maandag 28 december', 'Voorbereidingsdag', 'Tomatensoep', 'Tomaten 200', 'Bouillon 60']);
+    }
+
+    public function test_large_portion_counts_are_accepted(): void
+    {
+        $user = $this->createUser();
+        $meal = $this->createMeal($user);
+
+        $response = $this->actingAs($user)->post(route('meals.weeks.store'), $this->payload($meal, [
+            'entries' => [['day' => 1, 'meal_id' => (string) $meal->getKey(), 'servings' => 250]],
+        ]));
+
+        $response->assertSessionHasNoErrors();
+        $this->assertSame(25000.0, $user->weekMenus()->sole()->mealsForDate('2026-12-28')->sole()['products'][0]['amount']);
+    }
+
+    public function test_dashboard_calendar_marks_todays_prep_for_next_weeks_menu(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-27 12:00:00', 'Europe/Amsterdam'));
+        $user = $this->createUser();
+        app(WeekMenuService::class)->save($user, $this->payload($this->createMeal($user)));
+        $this->withoutVite();
+
+        $response = $this->actingAs($user)->get(route('home.index'));
+
+        $response->assertOk()
+            ->assertSee('Zondag 27 december: Geen maaltijd, Voorbereidingsdag', false)
+            ->assertSeeTextInOrder(['Zondag 27 december', 'Voorbereidingsdag', 'Voorbereiding voor week 53', 'Tomatensoep']);
     }
 
     private function createUser(): User
@@ -264,14 +348,22 @@ final class WeekMenuControllerTest extends TestCase
         return $user;
     }
 
-    private function createMeal(User $user): Meal
+    private function createMeal(User $user, string $name = 'Tomatensoep', ?float $energy = null, ?int $prepScore = null): Meal
     {
+        $tomatoId = '507f1f77bcf86cd799439021';
+
+        if ($prepScore !== null) {
+            $product = Product::query()->create(['barcode' => fake()->unique()->ean13(), 'name' => 'Tomaten', 'prep_score' => ['total' => $prepScore]]);
+            $this->productIds[] = $tomatoId = (string) $product->getKey();
+        }
+
         return Meal::factory()->for($user)->create([
-            'name' => 'Tomatensoep',
+            'name' => $name,
             'products' => [
-                ['product_id' => '507f1f77bcf86cd799439021', 'name' => 'Tomaten', 'amount' => 100.0, 'unit' => 'g'],
+                ['product_id' => $tomatoId, 'name' => 'Tomaten', 'amount' => 100.0, 'unit' => 'g'],
                 ['product_id' => '507f1f77bcf86cd799439022', 'name' => 'Bouillon', 'amount' => 30.0, 'unit' => 'ml'],
             ],
+            'nutriments' => $energy === null ? [] : ['energy' => ['value' => $energy, 'unit' => 'kcal', 'estimated' => false]],
         ]);
     }
 

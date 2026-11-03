@@ -1,13 +1,13 @@
 <x-page
     :title="$product['name'] ?? ($product !== null ? __('ui.scanner.unnamed_product') : __('ui.products.detail_title'))"
     :description="$product !== null ? __('ui.scanner.barcode', ['barcode' => $product['barcode']]) : null"
-    :back="route('products.index')"
-    :back-label="__('ui.products.back')"
+    :back="$backUrl ?: route('products.index')"
+    :back-label="$backLabel ?: __('ui.products.back')"
 >
     @if ($product !== null)
         <x-slot:actions>
             @if ($saved)
-                <x-button variant="secondary" icon="check-circle" disabled>{{ __('ui.products.saved') }}</x-button>
+                <x-button variant="secondary" icon="trash" wire:click="removeFromCatalog" wire:loading.attr="disabled" wire:target="removeFromCatalog">{{ __('ui.products.remove_from_catalog') }}</x-button>
             @else
                 <x-button icon="plus" wire:click="saveToCatalog" wire:loading.attr="disabled" wire:target="saveToCatalog">{{ __('ui.products.save_to_catalog') }}</x-button>
             @endif

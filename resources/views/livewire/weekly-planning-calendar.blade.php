@@ -36,21 +36,34 @@
                 $dayMeals = $mealsByDay->get($date->format('l'), collect());
                 $isSelected = $date->isSameDay($selectedMealDate);
                 $isToday = $date->isSameDay($today);
+                $isPrepDay = $prepDates->contains($date->toDateString());
             @endphp
             <li wire:key="weekday-{{ $offset + 1 }}" class="min-w-0">
                 <button type="button" wire:click="selectDay({{ $offset + 1 }})" wire:loading.attr="disabled" aria-pressed="{{ $isSelected ? 'true' : 'false' }}" aria-controls="selected-day-meals"
-                    aria-label="{{ ucfirst($date->translatedFormat('l j F')) }}: {{ $dayMeals->isNotEmpty() ? $dayMeals->pluck('name')->join(', ') : __('ui.week_planning.no_meal') }}"
+                    aria-label="{{ ucfirst($date->translatedFormat('l j F')) }}: {{ $dayMeals->isNotEmpty() ? $dayMeals->pluck('name')->join(', ') : __('ui.week_planning.no_meal') }}{{ $isPrepDay ? ', '.__('ui.week_planning.prep_day') : '' }}"
                     @class([
                         'flex h-full min-h-18 w-full flex-col items-center gap-1 rounded-xl border px-1 py-2 transition-colors disabled:opacity-60 sm:min-h-28 sm:items-start sm:px-3',
                         'border-primary-500 bg-primary-500 text-white' => $isSelected,
                         'border-primary-300 bg-primary-50 text-primary-800' => ! $isSelected && $isToday,
                         'border-slate-200 text-slate-700 hover:border-primary-300 hover:bg-slate-50' => ! $isSelected && ! $isToday,
                     ])>
-                    <time datetime="{{ $date->toDateString() }}" @if ($isToday) aria-current="date" @endif class="flex flex-col items-center leading-tight sm:flex-row sm:gap-1">
-                        <span class="text-xs font-medium sm:text-sm">{{ $date->translatedFormat('D') }}</span>
-                        <span class="text-lg font-bold tabular-nums sm:text-sm">{{ $date->day }}</span>
-                    </time>
-                    <span @class(['size-1.5 rounded-full sm:hidden', 'bg-current' => $dayMeals->isNotEmpty(), 'bg-transparent' => $dayMeals->isEmpty()]) aria-hidden="true"></span>
+                    <span class="flex flex-col items-center sm:w-full sm:flex-row sm:justify-between">
+                        <time datetime="{{ $date->toDateString() }}" @if ($isToday) aria-current="date" @endif class="flex flex-col items-center leading-tight sm:flex-row sm:gap-1">
+                            <span class="text-xs font-medium sm:text-sm">{{ $date->translatedFormat('D') }}</span>
+                            <span class="text-lg font-bold tabular-nums sm:text-sm">{{ $date->day }}</span>
+                        </time>
+                        @if ($isPrepDay)
+                            <x-bladewind::icon name="fire" class="hidden size-4 shrink-0 sm:block" data-prep-day />
+                        @endif
+                    </span>
+                    <span class="flex h-4 items-center gap-1 sm:hidden" aria-hidden="true">
+                        @if ($dayMeals->isNotEmpty())
+                            <span class="size-1.5 rounded-full bg-current"></span>
+                        @endif
+                        @if ($isPrepDay)
+                            <x-bladewind::icon name="fire" class="size-4" />
+                        @endif
+                    </span>
                     <span @class([
                         'hidden text-left text-sm leading-snug wrap-anywhere sm:line-clamp-3',
                         'font-medium' => $dayMeals->isNotEmpty(),
@@ -67,6 +80,27 @@
         <h3 class="font-semibold text-slate-900">{{ ucfirst($selectedMealDate->translatedFormat('l j F')) }}</h3>
 
         <div class="mt-3 flex flex-col gap-4">
+            @foreach ($selectedPrepMenus as $prepMenu)
+                @php($prepWeek = \Carbon\CarbonImmutable::parse($prepMenu->week_start))
+                <article wire:key="prep-menu-{{ $prepMenu->getKey() }}" class="rounded-xl border border-primary-200 bg-primary-50 p-3 sm:p-4">
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex min-w-0 items-start gap-2">
+                            <x-bladewind::icon name="fire" class="mt-0.5 size-5 shrink-0 text-primary-700" />
+                            <div class="min-w-0">
+                                <h4 class="font-semibold text-primary-900">{{ __('ui.week_planning.prep_day') }}</h4>
+                                <p class="text-sm text-primary-800">{{ __('ui.week_planning.prep_day_for_week', ['week' => $prepWeek->isoWeek, 'year' => $prepWeek->isoWeekYear]) }}</p>
+                            </div>
+                        </div>
+                        <a href="{{ route('meals.weeks.edit', $prepMenu) }}" class="shrink-0 rounded-lg px-2 py-1.5 text-sm font-semibold text-primary-700 hover:bg-primary-100">{{ __('ui.week_planning.view_menu') }}</a>
+                    </div>
+                    <ul class="mt-3 flex flex-wrap gap-2">
+                        @foreach (collect($prepMenu->entries)->groupBy('meal_id') as $mealEntries)
+                            <li class="rounded-lg bg-white px-2.5 py-1.5 text-sm text-slate-700 ring-1 ring-primary-200">{{ $mealEntries->first()['name'] }} <span class="text-slate-500">{{ trans_choice('ui.week_planning.portion_count', $mealEntries->sum('servings')) }}</span></li>
+                        @endforeach
+                    </ul>
+                </article>
+            @endforeach
+
             @forelse ($selectedMeals as $meal)
                 <article wire:key="selected-meal-{{ $selectedDate }}-{{ $meal['meal_id'] }}" class="rounded-xl bg-slate-50 p-3 sm:p-4">
                     <div class="flex items-start justify-between gap-3">

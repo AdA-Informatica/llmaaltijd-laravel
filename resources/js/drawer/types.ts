@@ -18,6 +18,4 @@ export interface DragGesture {
     startPanelTop: number;
     /** Most recent captured pointer Y coordinate. */
     lastPointerY: number;
-    /** Whether the pointer moved far enough to suppress the following click. */
-    didDrag: boolean;
 }

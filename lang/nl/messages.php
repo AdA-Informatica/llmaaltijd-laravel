@@ -17,7 +17,7 @@ return [
             'day_invalid' => 'Kies een dag binnen de geselecteerde week.',
             'day_duplicate' => 'Plan maximaal één maaltijd per dag.',
             'meal_unavailable' => 'Kies een beschikbare maaltijd uit je eigen verzameling.',
-            'servings' => 'Kies een heel aantal porties tussen 1 en 50.',
+            'servings' => 'Vul een heel aantal porties in van minimaal 1.',
         ],
     ],
     'meals' => [

@@ -63,7 +63,7 @@
                                 $entry = $selectedEntries->get($index + 1, []);
                                 $date = $weekStart->addDays($index);
                             @endphp
-                            <li class="px-4 py-4 sm:px-6" x-data="{ portions: {{ (int) ($entry['servings'] ?? 2) }} }">
+                            <li class="px-4 py-4 sm:px-6" x-data="{ portions: {{ (int) ($entry['servings'] ?? 1) }}, maxPortions: {{ \App\Models\WeekMenu::MAX_SERVINGS }} }">
                                 <input type="hidden" name="entries[{{ $index }}][day]" value="{{ $index + 1 }}">
                                 <h3 class="mb-2 flex items-baseline gap-2">
                                     <span class="font-semibold text-slate-900">{{ $label }}</span>
@@ -83,11 +83,12 @@
                                     <div>
                                     <span id="entries_{{ $index }}_portions" class="mb-1.5 block text-sm font-medium text-slate-700">{{ __('ui.week_planning.portions') }}</span>
                                     <div class="flex items-center rounded-xl border border-slate-300 bg-white" role="group" aria-labelledby="entries_{{ $index }}_portions">
-                                        <button type="button" x-on:click="portions = Math.max(1, portions - 1)" x-bind:disabled="portions <= 1" class="flex size-11 items-center justify-center rounded-l-xl text-slate-700 hover:bg-slate-50 disabled:opacity-40" aria-label="{{ __('ui.week_planning.fewer_portions') }}">
+                                        <button type="button" x-on:click="portions = Math.max(1, Number(portions) - 1)" x-bind:disabled="portions <= 1" class="flex size-11 items-center justify-center rounded-l-xl text-slate-700 hover:bg-slate-50 disabled:opacity-40" aria-label="{{ __('ui.week_planning.fewer_portions') }}">
                                             <x-bladewind::icon name="minus" class="size-4" />
                                         </button>
-                                        <input name="entries[{{ $index }}][servings]" x-model.number="portions" value="{{ (int) ($entry['servings'] ?? 2) }}" type="text" inputmode="numeric" pattern="[0-9]*" aria-label="{{ __('ui.week_planning.portions') }} {{ $label }}" class="h-11 w-10 border-x border-slate-200 text-center text-base font-semibold tabular-nums focus:outline-none">
-                                        <button type="button" x-on:click="portions = Math.min(50, portions + 1)" x-bind:disabled="portions >= 50" class="flex size-11 items-center justify-center rounded-r-xl text-slate-700 hover:bg-slate-50 disabled:opacity-40" aria-label="{{ __('ui.week_planning.more_portions') }}">
+                                        <input name="entries[{{ $index }}][servings]" x-model.number="portions" value="{{ (int) ($entry['servings'] ?? 1) }}" type="text" inputmode="numeric" pattern="[0-9]*" aria-label="{{ __('ui.week_planning.portions') }} {{ $label }}"
+                                            x-bind:style="{ width: `${Math.max(1, String(portions).length) * 1.2 + 2}ch` }" style="width: {{ max(1, strlen((string) (int) ($entry['servings'] ?? 1))) * 1.2 + 2 }}ch" class="h-11 min-w-12 border-x border-slate-200 text-center text-base font-semibold tabular-nums focus:outline-none">
+                                        <button type="button" x-on:click="portions = Math.min(maxPortions, Number(portions) + 1)" x-bind:disabled="portions >= maxPortions" class="flex size-11 items-center justify-center rounded-r-xl text-slate-700 hover:bg-slate-50 disabled:opacity-40" aria-label="{{ __('ui.week_planning.more_portions') }}">
                                             <x-bladewind::icon name="plus" class="size-4" />
                                         </button>
                                     </div>

@@ -23,7 +23,7 @@
             @endforeach
         </select>
 
-        <div x-ref="desktop" x-on:click="pullFromDesktop()" x-on:keyup="pullFromDesktop()" class="hidden lg:block [&_.bw-select]:mb-0">
+        <div x-ref="desktop" x-on:click="pullFromDesktop()" x-on:keyup="pullFromDesktop()" class="hidden lg:block [&_.bw-select]:mb-0 [&_.reset]:hidden!">
             <x-bladewind::select :name="$id.'_desktop'" data="manual" :selected_value="(string) $selected" :placeholder="$placeholder" :add_clearing="false">
                 @foreach (['' => $placeholder] + $options as $value => $label)
                     <div class="bw-select-item flex cursor-pointer items-center gap-2 py-2.5 pr-3 pl-4 text-base text-slate-900 hover:bg-primary-50" role="option" aria-selected="false" data-label="{{ $label }}" data-value="{{ $value }}">

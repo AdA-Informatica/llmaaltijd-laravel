@@ -54,7 +54,7 @@ final class SaveWeekMenuRequest extends FormRequest
             'entries.*' => ['array:day,meal_id,servings'],
             'entries.*.day' => ['required', 'integer', 'between:1,7', 'distinct'],
             'entries.*.meal_id' => ['required', 'string', Rule::exists(Meal::class, 'id')->where('user_id', (string) $this->user()->getKey())],
-            'entries.*.servings' => ['required', 'integer', 'between:1,50'],
+            'entries.*.servings' => ['required', 'integer', 'between:1,'.WeekMenu::MAX_SERVINGS],
         ];
     }
 

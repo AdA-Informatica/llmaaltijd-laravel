@@ -24,6 +24,9 @@ final class WeekMenu extends Model
     /** @use HasFactory<WeekMenuFactory> */
     use HasFactory;
 
+    /** Portions per planned day have no practical limit; this keeps them a safe 32-bit integer. */
+    public const int MAX_SERVINGS = 2_147_483_647;
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

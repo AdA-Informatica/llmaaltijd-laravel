@@ -293,6 +293,33 @@ final class WeeklyPlanningCalendarTest extends TestCase
             ->assertSet('selectedDate', '2026-11-04');
     }
 
+    public function test_prep_days_are_marked_and_list_every_menu_prepared_that_day(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-10-28 12:00:00', 'Europe/Amsterdam'));
+        $user = $this->createUser();
+        $other = $this->createUser();
+        $soup = Meal::factory()->make(['id' => 'soup', 'name' => 'Wortelsoep']);
+        $curry = Meal::factory()->make(['id' => 'curry', 'name' => 'Groentecurry']);
+        WeekMenu::factory()->for($user)->create([
+            'week_start' => '2026-11-02', 'prep_date' => '2026-11-01',
+            'entries' => [$this->plannedEntry($soup, '2026-11-02'), $this->plannedEntry($soup, '2026-11-04')],
+        ]);
+        WeekMenu::factory()->for($user)->create([
+            'week_start' => '2026-11-09', 'prep_date' => '2026-11-01',
+            'entries' => [$this->plannedEntry($curry, '2026-11-10')],
+        ]);
+        WeekMenu::factory()->for($other)->create(['week_start' => '2026-11-16', 'prep_date' => '2026-10-29', 'entries' => []]);
+
+        $component = Livewire::actingAs($user)->test(WeeklyPlanningCalendar::class);
+
+        $component->assertViewHas('prepDates', fn ($dates): bool => $dates->all() === ['2026-11-01'])
+            ->assertSee('Zondag 1 november: Geen maaltijd, Voorbereidingsdag', false)
+            ->call('selectDay', 7)
+            ->assertSeeTextInOrder(['Voorbereidingsdag', 'week 45', 'Wortelsoep', '2 porties', 'Voorbereidingsdag', 'week 46', 'Groentecurry', '1 portie'])
+            ->call('selectDay', 4)
+            ->assertDontSeeText('Voorbereidingsdag');
+    }
+
     public function test_calendar_does_not_show_another_users_menu_or_unscheduled_recipes(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-10-28 12:00:00', 'Europe/Amsterdam'));

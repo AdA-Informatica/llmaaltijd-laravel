@@ -35,6 +35,17 @@ final class ProductDetailTest extends TestCase
         $response->assertOk()->assertSeeLivewire(ProductDetail::class);
     }
 
+    public function test_product_opened_from_the_scanner_links_back_to_the_scanned_result(): void
+    {
+        $this->withoutVite();
+
+        $response = $this->actingAs(User::factory()->make())->get(route('products.show', ['product' => self::BARCODE, 'from' => 'scanner']));
+
+        $response->assertOk()
+            ->assertSee(route('scanner.index', ['barcode' => self::BARCODE]))
+            ->assertSee('aria-label="Terug naar scanner"', false);
+    }
+
     public function test_product_page_rejects_an_invalid_barcode_with_404(): void
     {
         $response = $this->actingAs(User::factory()->make())->get('/products/not-a-barcode');
@@ -58,6 +69,29 @@ final class ProductDetailTest extends TestCase
             ->assertSeeText('Laag')
             ->assertSeeText('Deze score is deels gebaseerd op geschatte waarden.')
             ->assertSeeText('Prijs telt nog niet mee in de score.');
+    }
+
+    public function test_saved_product_can_be_removed_and_added_again(): void
+    {
+        $user = User::factory()->create();
+        $product = $user->products()->create(['barcode' => self::BARCODE, 'name' => 'Testpasta']);
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct())]);
+
+        $component = Livewire::actingAs($user)->test(ProductDetail::class, ['barcode' => self::BARCODE]);
+
+        $component->assertSet('saved', true)
+            ->assertSeeText('Verwijderen uit mijn producten')
+            ->call('removeFromCatalog')
+            ->assertSet('saved', false)
+            ->assertSeeText('Toevoegen aan mijn producten');
+        $this->assertFalse($user->fresh()->products()->where('barcode', self::BARCODE)->exists());
+        $this->assertNotNull($product->fresh());
+
+        $component->call('saveToCatalog')->assertSet('saved', true);
+        $this->assertTrue($user->fresh()->products()->where('barcode', self::BARCODE)->exists());
+
+        $product->delete();
+        $user->delete();
     }
 
     public function test_product_without_enough_data_shows_no_score(): void

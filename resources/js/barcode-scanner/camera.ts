@@ -28,7 +28,12 @@ export interface FrozenFrame {
     capture(): void;
     show(): void;
     clear(): void;
+    toDataUrl(): string;
+    restore(dataUrl: string): Promise<boolean>;
 }
+
+/** JPEG quality used to keep a frozen frame for a later visit. */
+const STORED_FRAME_QUALITY = 0.85;
 
 /**
  * Reports whether a camera track can switch to continuous autofocus.
@@ -134,6 +139,41 @@ export function createFrozenFrame(video: HTMLVideoElement, canvas: HTMLCanvasEle
             canvas.hidden = true;
             video.hidden = false;
             context.clearRect(0, 0, canvas.width, canvas.height);
+        },
+
+        /**
+         * Encodes the captured frame so a later visit can show it again.
+         */
+        toDataUrl(): string {
+            return canvas.toDataURL('image/jpeg', STORED_FRAME_QUALITY);
+        },
+
+        /**
+         * Draws a previously encoded frame and displays it in place of the video.
+         *
+         * @param dataUrl Frame encoded by toDataUrl.
+         * @returns Whether the frame could be decoded.
+         */
+        async restore(dataUrl: string): Promise<boolean> {
+            const image = new Image();
+            // The load event, unlike decode(), also fires while the page is not rendering.
+            const loaded = await new Promise<boolean>((resolve) => {
+                image.onload = () => resolve(true);
+                image.onerror = () => resolve(false);
+                image.src = dataUrl;
+            });
+
+            if (!loaded) {
+                return false;
+            }
+
+            canvas.width = image.naturalWidth;
+            canvas.height = image.naturalHeight;
+            context.drawImage(image, 0, 0);
+            canvas.hidden = false;
+            video.hidden = true;
+
+            return true;
         },
     };
 }

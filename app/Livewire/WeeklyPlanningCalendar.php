@@ -92,6 +92,13 @@ final class WeeklyPlanningCalendar extends Component
         $selectedMenu = $menus->get($selectedWeekStart);
         $mealsByDay = collect($viewedMenu?->entries ?? [])
             ->groupBy(fn (array $entry): string => CarbonImmutable::parse($entry['date'])->format('l'));
+        // A prep date can fall outside its own week, and several menus can share one.
+        $prepDates = $user instanceof User && $user->exists
+            ? $user->weekMenus()->whereBetween('prep_date', [$weekStart->toDateString(), $weekStart->addDays(6)->toDateString()])->pluck('prep_date')->unique()->values()
+            : collect();
+        $selectedPrepMenus = $user instanceof User && $user->exists
+            ? $user->weekMenus()->where('prep_date', $this->selectedDate)->orderBy('week_start')->get()
+            : collect();
 
         return view('livewire.weekly-planning-calendar', [
             'today' => $today,
@@ -102,6 +109,8 @@ final class WeeklyPlanningCalendar extends Component
             'selectedMeals' => $selectedMenu?->mealsForDate($this->selectedDate) ?? collect(),
             'viewedMenu' => $viewedMenu,
             'selectedMenu' => $selectedMenu,
+            'prepDates' => $prepDates,
+            'selectedPrepMenus' => $selectedPrepMenus,
         ]);
     }
 

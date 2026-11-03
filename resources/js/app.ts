@@ -50,7 +50,11 @@ interface ResponsiveDate {
     init(): void;
     desktopInput(): HTMLInputElement | null;
     pickDesktopDate(event: Event): void;
+    readableValue(): string;
 }
+
+/** Short Dutch date shown over the BladewindUI picker, e.g. "zo 15 nov 2026". */
+const readableDate = new Intl.DateTimeFormat('nl-NL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 /**
  * A date as yyyy-mm-dd, edited by <input type="date"> or the BladewindUI datepicker.
@@ -62,13 +66,19 @@ function responsiveDate(initialValue: string, labelId: string): AlpineComponent<
     return {
         value: initialValue,
         init(): void {
-            labelDesktopControl(this.desktopInput(), labelId);
+            const input = this.desktopInput();
+
+            labelDesktopControl(input, labelId);
+            input?.setAttribute('readonly', '');
+            input?.setAttribute('aria-description', this.readableValue());
             this.$watch('value', (value) => {
                 const input = this.desktopInput();
 
                 if (input !== null && input.value !== value) {
                     input.value = String(value ?? '');
                 }
+
+                input?.setAttribute('aria-description', this.readableValue());
             });
         },
         desktopInput(): HTMLInputElement | null {
@@ -78,6 +88,11 @@ function responsiveDate(initialValue: string, labelId: string): AlpineComponent<
             if (event.target === this.desktopInput()) {
                 this.value = this.desktopInput()?.value ?? '';
             }
+        },
+        readableValue(): string {
+            const [year, month, day] = this.value.split('-').map(Number);
+
+            return year && month && day ? readableDate.format(new Date(year, month - 1, day)) : '';
         },
     };
 }

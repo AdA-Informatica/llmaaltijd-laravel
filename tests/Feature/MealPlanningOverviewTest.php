@@ -73,6 +73,7 @@ final class MealPlanningOverviewTest extends TestCase
         $view->assertSeeText(['Week en voorbereidingsdag', 'Kies je maaltijden', 'Porties', 'Maandag', 'Zondag']);
         $view->assertSee('name="prep_date"', false)->assertSee('value="2026-11-02"', false);
         $view->assertSee('value="4"', false)->assertSee('name="entries[0][meal_id]"', false);
+        $view->assertSee('name="entries[1][servings]" x-model.number="portions" value="1"', false);
         $view->assertSee('<script>Recipe</script>')->assertDontSee('<script>Recipe</script>', false);
         $view->assertSee('type="submit"', false)->assertDontSeeText('Opslaan is nog niet beschikbaar in dit voorbeeld.');
     }

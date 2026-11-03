@@ -1,15 +1,27 @@
 <div
-    class="mx-auto w-full max-w-2xl px-4 pt-2 pb-6"
+    class="mx-auto flex min-h-full w-full max-w-2xl flex-col px-4 pt-2 pb-12"
     x-data="{ loading: false }"
     x-on:barcode-scanned.window="loading = true; $wire.lookupProduct($event.detail.barcode).finally(() => loading = false)"
 >
     <div x-show="loading" x-cloak class="flex flex-col gap-3" role="status" aria-label="{{ __('ui.scanner.loading') }}">
-        <div class="h-8 w-2/3 animate-pulse rounded-lg bg-slate-200/70"></div>
+        <div class="h-12 animate-pulse rounded-xl bg-slate-200/70"></div>
+        <div class="mt-1 h-8 w-2/3 animate-pulse rounded-lg bg-slate-200/70"></div>
         <div class="h-4 w-1/3 animate-pulse rounded bg-slate-200/70"></div>
         <div class="mt-2 h-40 animate-pulse rounded-2xl bg-slate-200/70"></div>
     </div>
 
-    <div x-show="! loading" class="flex flex-col gap-4">
+    <div x-show="! loading" class="flex flex-1 flex-col gap-4">
+        @if ($product !== null || $error !== null || $errors->has('form.barcode'))
+            <x-button
+                block
+                variant="secondary"
+                icon="qr-code"
+                x-on:click="$wire.resetProduct(); $dispatch('scanner-restart')"
+            >
+                {{ __('ui.scanner.scan_again') }}
+            </x-button>
+        @endif
+
         @if ($product !== null)
             <div>
                 <p class="text-sm font-medium text-primary-700">{{ __('ui.scanner.scanned_product') }}</p>
@@ -23,7 +35,7 @@
                 @else
                     <x-button icon="plus" wire:click="saveToCatalog" wire:loading.attr="disabled" wire:target="saveToCatalog">{{ __('ui.products.save') }}</x-button>
                 @endif
-                <x-button variant="secondary" :href="route('products.show', $product['barcode'])" icon="arrow-top-right-on-square">{{ __('ui.scanner.details') }}</x-button>
+                <x-button variant="secondary" :href="route('products.show', ['product' => $product['barcode'], 'from' => 'scanner'])" icon="arrow-top-right-on-square">{{ __('ui.scanner.details') }}</x-button>
             </div>
 
             <x-nutrition-card :nutrients="$product['nutrients']" />
@@ -34,24 +46,11 @@
             @error('form.barcode')
                 <x-bladewind::alert type="error" :show_close_icon="false">{{ $message }}</x-bladewind::alert>
             @else
-                <div class="flex flex-col items-center gap-2 py-6 text-center">
-                    <span class="flex size-12 items-center justify-center rounded-2xl bg-primary-50 text-primary-600">
-                        <x-bladewind::icon name="qr-code" class="size-6" />
-                    </span>
-                    <p class="max-w-xs text-slate-600">{{ __('ui.scanner.empty') }}</p>
+                <div class="flex flex-1 flex-col items-center justify-center gap-3 py-8 text-center text-slate-500" data-scanner-empty>
+                    <x-bladewind::icon name="shopping-bag" class="size-24 stroke-1" />
+                    <p>{{ __('ui.scanner.empty') }}</p>
                 </div>
             @enderror
-        @endif
-
-        @if ($product !== null || $error !== null || $errors->has('form.barcode'))
-            <x-button
-                block
-                variant="secondary"
-                icon="qr-code"
-                x-on:click="$wire.resetProduct(); $dispatch('scanner-restart')"
-            >
-                {{ __('ui.scanner.scan_again') }}
-            </x-button>
         @endif
     </div>
 </div>

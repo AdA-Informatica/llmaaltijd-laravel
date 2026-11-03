@@ -3,7 +3,7 @@ import type { DragGesture, DrawerState, DrawerStateChangedDetail } from './types
 /**
  * Browser behavior for the reusable Blade drawer component.
  *
- * The module owns pointer, click and keyboard interactions while consumers can
+ * The module owns swipe and keyboard interactions (a tap does nothing) while consumers can
  * react to stable positions through the drawer-state-changed event.
  */
 
@@ -13,11 +13,18 @@ const STATES: readonly DrawerState[] = ['expanded', 'split', 'collapsed'];
 /** Visible handle height in CSS pixels, matching h-10 in the Blade view. */
 const HANDLE_HEIGHT = 40;
 
+/**
+ * Returns how much of the panel stays visible when collapsed, as configured by
+ * the Blade view's peek property; never less than the handle itself.
+ *
+ * @param root Drawer component root.
+ */
+function collapsedPeek(root: HTMLElement): number {
+    return Math.max(HANDLE_HEIGHT, Number(root.dataset.drawerPeek) || 0);
+}
+
 /** The split position sits one third down the drawer, matching top-1/3. */
 const SPLIT_HEIGHT_DIVISOR = 3;
-
-/** Pointer travel in CSS pixels after which the following click is suppressed. */
-const DRAG_THRESHOLD = 8;
 
 /** Pointer travel in CSS pixels that moves one state in the swipe direction. */
 const SWIPE_THRESHOLD = 48;
@@ -68,17 +75,7 @@ function adjacentState(state: DrawerState, step: -1 | 1): DrawerState {
 }
 
 /**
- * Returns the state a handle click switches to: split and expanded toggle,
- * and a collapsed drawer opens to split.
- *
- * @param state Current stable state.
- */
-function toggledState(state: DrawerState): DrawerState {
-    return state === 'split' ? 'expanded' : 'split';
-}
-
-/**
- * Mounts the drag, click and keyboard interactions for a drawer component.
+ * Mounts the swipe and keyboard interactions for a drawer component.
  *
  * @param root Drawer component root.
  */
@@ -91,7 +88,6 @@ function mountDrawer(root: HTMLElement): void {
         startPointerY: 0,
         startPanelTop: 0,
         lastPointerY: 0,
-        didDrag: false,
     };
 
     /**
@@ -129,7 +125,7 @@ function mountDrawer(root: HTMLElement): void {
     const snapPoints = (): Record<DrawerState, number> => ({
         expanded: 0,
         split: root.clientHeight / SPLIT_HEIGHT_DIVISOR,
-        collapsed: root.clientHeight - HANDLE_HEIGHT,
+        collapsed: root.clientHeight - collapsedPeek(root),
     });
 
     /**
@@ -165,7 +161,6 @@ function mountDrawer(root: HTMLElement): void {
         gesture.startPointerY = event.clientY;
         gesture.lastPointerY = event.clientY;
         gesture.startPanelTop = panel.getBoundingClientRect().top - root.getBoundingClientRect().top;
-        gesture.didDrag = false;
         root.dataset.drawerDragging = 'true';
         handle.setPointerCapture(event.pointerId);
     };
@@ -185,7 +180,6 @@ function mountDrawer(root: HTMLElement): void {
         const top = Math.min(points.collapsed, Math.max(points.expanded, requestedTop));
 
         gesture.lastPointerY = event.clientY;
-        gesture.didDrag ||= Math.abs(gesture.lastPointerY - gesture.startPointerY) >= DRAG_THRESHOLD;
         renderDragPosition(top);
     };
 
@@ -240,28 +234,11 @@ function mountDrawer(root: HTMLElement): void {
         setState(adjacentState(currentState(), step));
     };
 
-    /**
-     * Toggles between split and expanded, unless the click ends a drag.
-     *
-     * @param event Click produced by the drawer handle.
-     */
-    const toggle = (event: MouseEvent): void => {
-        if (gesture.didDrag) {
-            event.preventDefault();
-            gesture.didDrag = false;
-
-            return;
-        }
-
-        setState(toggledState(currentState()));
-    };
-
     handle.addEventListener('pointerdown', beginDrag);
     handle.addEventListener('pointermove', drag);
     handle.addEventListener('pointerup', endDrag);
     handle.addEventListener('pointercancel', endDrag);
     handle.addEventListener('keydown', moveWithKeyboard);
-    handle.addEventListener('click', toggle);
 }
 
 document.querySelectorAll<HTMLElement>('[data-drawer]').forEach(mountDrawer);

@@ -20,6 +20,8 @@ interface OutlineElements {
 /** Public operations exposed to the scanner orchestrator. */
 export interface OutlineController {
     place(box: Box): void;
+    fit(box: Box, angle: number): void;
+    anchorMessage(): void;
     reveal(box: Box): Promise<void>;
     animateTo(box: Box, angle: number): Promise<void>;
     animateSuccess(): Promise<void>;
@@ -170,17 +172,15 @@ export function createOutlineController(elements: OutlineElements): OutlineContr
     let placedAngle = 0;
 
     /**
-     * Anchors the persistent instruction below the normal scanning guide while
-     * preventing it from crossing the scanner's horizontal edge. Detection and
-     * success animations intentionally do not update this anchor.
+     * Shows the message centred on a horizontal position without crossing the
+     * scanner's horizontal edges.
      *
-     * @param box Unrotated guide geometry.
+     * @param centerX Preferred horizontal centre.
+     * @param top Top offset.
+     * @param maxWidth Widest the message may wrap to.
      */
-    const positionMessage = (box: Box): void => {
-        const centerX = box.x + (box.width / 2);
-        const centerY = box.y + (box.height / 2);
-
-        message.style.maxWidth = `${Math.min(box.width, root.clientWidth - (MESSAGE_SPACING * 2))}px`;
+    const placeMessage = (centerX: number, top: number, maxWidth: number): void => {
+        message.style.maxWidth = `${Math.min(maxWidth, root.clientWidth - (MESSAGE_SPACING * 2))}px`;
         message.hidden = false;
 
         const halfMessageWidth = message.offsetWidth / 2;
@@ -190,7 +190,43 @@ export function createOutlineController(elements: OutlineElements): OutlineContr
         );
 
         message.style.left = `${messageCenterX}px`;
-        message.style.top = `${centerY + (box.height / 2) + MESSAGE_SPACING}px`;
+        message.style.top = `${top}px`;
+    };
+
+    /**
+     * Anchors the scanning instruction below the guide. The detection animation
+     * does not move it; anchorMessage moves it to the confirmed barcode.
+     *
+     * @param box Unrotated guide geometry.
+     */
+    const positionMessage = (box: Box): void => {
+        placeMessage(box.x + (box.width / 2), box.y + box.height + MESSAGE_SPACING, box.width);
+    };
+
+    /**
+     * Places the message below the current outline, or above it when there is
+     * no room below, using the outline's rotated bounds.
+     */
+    const anchorMessage = (): void => {
+        if (placedBox === null) {
+            return;
+        }
+
+        const { x, y, width, height } = placedBox;
+        const centerY = y + (height / 2);
+        const halfHeight = (Math.abs(width * Math.sin(placedAngle)) + Math.abs(height * Math.cos(placedAngle))) / 2;
+        const below = centerY + halfHeight + MESSAGE_SPACING;
+
+        placeMessage(x + (width / 2), below, root.clientWidth);
+
+        const messageHeight = message.offsetHeight;
+
+        if (below + messageHeight + MESSAGE_SPACING > root.clientHeight) {
+            const above = centerY - halfHeight - MESSAGE_SPACING - messageHeight;
+            const lowestVisible = root.clientHeight - messageHeight - MESSAGE_SPACING;
+
+            message.style.top = `${Math.max(MESSAGE_SPACING, above >= MESSAGE_SPACING ? above : lowestVisible)}px`;
+        }
     };
 
     /**
@@ -287,6 +323,20 @@ export function createOutlineController(elements: OutlineElements): OutlineContr
         cancel();
         positionMessage(box);
         render(box);
+    };
+
+    /**
+     * Immediately moves the outline, its cutout and the message to new
+     * geometry, for example after the scanner was resized. Running animations
+     * end at their target.
+     *
+     * @param box Target outline geometry.
+     * @param angle Target rotation in radians.
+     */
+    const fit = (box: Box, angle: number): void => {
+        cancel();
+        render(box, angle);
+        anchorMessage();
     };
 
     /**
@@ -398,5 +448,5 @@ export function createOutlineController(elements: OutlineElements): OutlineContr
         message.hidden = true;
     };
 
-    return { place, reveal, animateTo, animateSuccess, reset };
+    return { place, fit, anchorMessage, reveal, animateTo, animateSuccess, reset };
 }

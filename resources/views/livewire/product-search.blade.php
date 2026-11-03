@@ -62,7 +62,7 @@
                 @foreach ($products as $product)
                     @php($isSaved = in_array($product['barcode'], $savedBarcodes, true))
                     <li wire:key="product-{{ $product['barcode'] }}" class="flex min-w-0 items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 pl-4">
-                        <a href="{{ route('products.show', $product['barcode']) }}" class="flex min-w-0 flex-1 items-center gap-3 py-2">
+                        <a href="{{ route('products.show', array_filter([$product['barcode'], 'q' => $query])) }}" class="flex min-w-0 flex-1 items-center gap-3 py-2">
                             <x-prep-score-badge :total="$product['prep_score']['total']" />
                             <span class="min-w-0">
                                 <span class="line-clamp-2 font-semibold text-slate-900 wrap-anywhere">{{ $product['name'] ?? __('ui.scanner.unnamed_product') }}</span>

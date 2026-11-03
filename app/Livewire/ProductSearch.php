@@ -10,17 +10,28 @@ use App\Services\ProductCatalogService;
 use App\Services\PythonService;
 use App\Services\PythonServiceException;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
  * Searches products through the Python service and shows them sorted by
  * Prep-score.
  *
+ * The search term is kept in the URL (`?q=`) and the last results in the
+ * session, so going back from a product shows the same results again
+ * without searching Python a second time.
+ *
  * @phpstan-import-type ScoredProduct from PythonService
  */
 final class ProductSearch extends Component
 {
+    private const string LAST_SEARCH_SESSION_KEY = 'products.last_search';
+
     public ProductSearchForm $form;
+
+    #[Url(as: 'q', except: '')]
+    public string $query = '';
 
     /** @var list<ScoredProduct>|null Null until the first search. */
     public ?array $products = null;
@@ -30,13 +41,37 @@ final class ProductSearch extends Component
     /** @var list<string> */
     public array $savedBarcodes = [];
 
-    public function mount(): void
+    /**
+     * Loads the saved barcodes and restores the search from the URL, from the
+     * session when possible.
+     */
+    public function mount(PythonService $pythonService): void
     {
         $user = auth()->user();
 
         $this->savedBarcodes = $user instanceof User
             ? $user->products()->pluck('barcode')->map(fn (mixed $barcode): string => (string) $barcode)->all()
             : [];
+
+        if ($this->query === '') {
+            return;
+        }
+
+        $this->form->searchTerm = $this->query;
+
+        $lastSearch = session(self::LAST_SEARCH_SESSION_KEY);
+
+        if (is_array($lastSearch) && ($lastSearch['term'] ?? null) === $this->query) {
+            $this->products = $lastSearch['products'];
+
+            return;
+        }
+
+        try {
+            $this->search($pythonService);
+        } catch (ValidationException) {
+            // An invalid term in the URL is not searched; the empty search page is shown.
+        }
     }
 
     public function search(PythonService $pythonService): void
@@ -44,13 +79,21 @@ final class ProductSearch extends Component
         $this->reset(['products', 'error']);
 
         $validated = $this->form->validate();
+        $this->query = $validated['searchTerm'];
 
         try {
             $this->products = $pythonService->searchProducts($validated['searchTerm']);
         } catch (PythonServiceException $exception) {
             report($exception);
             $this->error = __('ui.products.errors.unavailable');
+
+            return;
         }
+
+        session()->put(self::LAST_SEARCH_SESSION_KEY, [
+            'term' => $this->query,
+            'products' => $this->products,
+        ]);
     }
 
     public function addToCatalog(string $barcode, PythonService $pythonService, ProductCatalogService $catalog): void

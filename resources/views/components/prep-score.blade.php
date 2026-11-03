@@ -26,14 +26,23 @@
                         <span class="text-sm font-medium text-slate-900">{{ __("ui.prep_score.factors.{$factor['key']}") }}</span>
                         <span class="block text-sm text-slate-600">
                             {{ __("ui.prep_score.factor_values.{$factor['key']}", ['value' => str_replace('.', ',', (string) round($factor['value'] ?? 0, 2))]) }}
-                            · {{ __('ui.prep_score.weight', ['weight' => $factor['weight']]) }}
                         </span>
+                        @if ($factor['note'] !== null)
+                            <span class="block text-sm text-primary-700">{{ __("ui.prep_score.notes.{$factor['note']}") }}</span>
+                        @endif
                     </dt>
                     <dd class="flex shrink-0 items-center gap-2">
                         @if ($factor['estimated'])
                             <x-estimated-badge />
                         @endif
-                        <span class="text-sm font-bold tabular-nums">{{ __('ui.prep_score.out_of', ['score' => $factor['score']]) }}</span>
+                        <span @class([
+                            'text-sm font-bold tabular-nums',
+                            'text-red-700' => $factor['points'] < 0,
+                            'text-primary-700' => $factor['points'] > 0,
+                            'text-slate-500' => $factor['points'] === 0,
+                        ])>
+                            {{ __('ui.prep_score.points', ['points' => $factor['points'] > 0 ? '+'.$factor['points'] : $factor['points']]) }}
+                        </span>
                     </dd>
                 </div>
             @endforeach

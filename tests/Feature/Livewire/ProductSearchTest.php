@@ -141,6 +141,64 @@ final class ProductSearchTest extends TestCase
         Exceptions::assertReported(PythonServiceException::class);
     }
 
+    public function test_search_keeps_the_search_term_in_the_url_and_product_links(): void
+    {
+        $this->fakeYoghurtSearch();
+
+        $component = Livewire::test(ProductSearch::class)
+            ->set('form.searchTerm', 'yoghurt')
+            ->call('search');
+
+        $component
+            ->assertSet('query', 'yoghurt')
+            ->assertSee(route('products.show', ['8711111111111', 'q' => 'yoghurt']));
+    }
+
+    public function test_going_back_shows_the_last_results_without_searching_again(): void
+    {
+        $this->fakeYoghurtSearch();
+
+        Livewire::test(ProductSearch::class)
+            ->set('form.searchTerm', 'yoghurt')
+            ->call('search');
+
+        $component = Livewire::withQueryParams(['q' => 'yoghurt'])->test(ProductSearch::class);
+
+        $component
+            ->assertSet('form.searchTerm', 'yoghurt')
+            ->assertSeeTextInOrder(['Yoghurt naturel', 'Yoghurt aardbei', 'Yoghurt drank']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_search_term_in_the_url_searches_when_nothing_was_saved(): void
+    {
+        $this->fakeYoghurtSearch();
+
+        $component = Livewire::withQueryParams(['q' => 'yoghurt'])->test(ProductSearch::class);
+
+        $component->assertSeeTextInOrder(['Yoghurt naturel', 'Yoghurt aardbei', 'Yoghurt drank']);
+        Http::assertSentCount(1);
+    }
+
+    public function test_too_short_search_term_in_the_url_is_not_searched(): void
+    {
+        $this->fakeYoghurtSearch();
+
+        $component = Livewire::withQueryParams(['q' => 'y'])->test(ProductSearch::class);
+
+        $component->assertSet('form.searchTerm', 'y')->assertSet('products', null);
+        Http::assertNothingSent();
+    }
+
+    private function fakeYoghurtSearch(): void
+    {
+        Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([
+            $this->pythonProduct('8711111111111', 'Yoghurt naturel', total: 82),
+            $this->pythonProduct('8722222222222', 'Yoghurt aardbei', total: 41),
+            $this->pythonProduct('8733333333333', 'Yoghurt drank', total: null),
+        ])]);
+    }
+
     /**
      * Mirrors one result of the Python `/products/search` endpoint.
      *

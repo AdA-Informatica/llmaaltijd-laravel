@@ -85,6 +85,27 @@ final class ScannerProductTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request->url() === self::PYTHON_URL.'/barcode?barcode='.self::BARCODE);
     }
 
+    public function test_scanned_product_shows_protein_per_100_gram_and_per_portion_with_an_alternative(): void
+    {
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct(extra: ['serving_size' => '1 portie (150 g)', 'serving_quantity' => 150]))]);
+
+        $component = Livewire::test(ScannerProduct::class)->call('lookupProduct', self::BARCODE);
+
+        $component
+            ->assertSet('product.serving', ['size' => '1 portie (150 g)', 'grams' => 150.0])
+            ->assertSeeTextInOrder(['12,5 g', 'eiwit per 100 g', '18,8 g', 'eiwit per portie (150 g)'])
+            ->assertSeeLivewire('product-alternatives');
+    }
+
+    public function test_protein_per_portion_is_unknown_without_a_serving_size(): void
+    {
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct(extra: ['serving_quantity' => '']))]);
+
+        $component = Livewire::test(ScannerProduct::class)->call('lookupProduct', self::BARCODE);
+
+        $component->assertSet('product.serving.grams', null)->assertSeeText('portiegrootte onbekend');
+    }
+
     public function test_missing_value_that_could_not_be_estimated_shows_unknown_without_estimate_label(): void
     {
         Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct(

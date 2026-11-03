@@ -68,7 +68,8 @@ final class ProductDetailTest extends TestCase
             ->assertSeeText('Vezels')
             ->assertSeeText('Laag')
             ->assertSeeText('Deze score is deels gebaseerd op geschatte waarden.')
-            ->assertSeeText('Prijs telt nog niet mee in de score.');
+            ->assertSeeText('Prijs telt nog niet mee in de score.')
+            ->assertSeeLivewire('product-alternatives');
     }
 
     public function test_saved_product_can_be_removed_and_added_again(): void

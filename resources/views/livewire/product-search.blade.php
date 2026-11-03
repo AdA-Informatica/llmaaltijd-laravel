@@ -58,6 +58,13 @@
             </x-card>
         @else
             <h2 class="mb-3 text-lg font-semibold text-slate-900">{{ __('ui.products.results') }}</h2>
+            <p class="mb-3 flex items-start gap-2 rounded-xl bg-slate-100 px-3 py-2.5 text-sm text-slate-700" data-source-notice>
+                <x-bladewind::icon name="information-circle" class="mt-0.5 size-4 shrink-0" />
+                <span>
+                    {{ __('ui.products.source_notice') }}
+                    <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener" class="font-medium text-primary-700 underline hover:text-primary-800">{{ __('ui.products.source_link') }}</a>
+                </span>
+            </p>
             <ul class="grid gap-3 lg:grid-cols-2">
                 @foreach ($products as $product)
                     @php($isSaved = in_array($product['barcode'], $savedBarcodes, true))

@@ -22,4 +22,12 @@ return [
         'moderate' => 40,
     ],
 
+    /*
+     * Smarter alternatives are chosen by the Python service. This mirrors its
+     * MIN_SCORE_IMPROVEMENT so the explanation on screen states the same rule.
+     */
+    'alternatives' => [
+        'min_score_improvement' => 10,
+    ],
+
 ];

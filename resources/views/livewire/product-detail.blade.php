@@ -20,6 +20,10 @@
                 <x-nova-badge :nova="$product['nova']" />
             </div>
         </div>
+
+        <div class="mt-4 lg:mt-6">
+            <livewire:product-alternatives :barcode="$product['barcode']" :key="'alternatives-'.$product['barcode']" lazy />
+        </div>
     @else
         <x-bladewind::alert type="error" :show_close_icon="false">{{ $error }}</x-bladewind::alert>
     @endif

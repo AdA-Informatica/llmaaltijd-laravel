@@ -190,6 +190,18 @@ final class ProductSearchTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_search_results_say_where_the_data_comes_from(): void
+    {
+        $this->fakeYoghurtSearch();
+
+        $component = Livewire::test(ProductSearch::class)->assertDontSeeText('Deze gegevens komen uit Open Food Facts');
+
+        $component->set('form.searchTerm', 'yoghurt')->call('search')
+            ->assertSeeText('Deze gegevens komen uit Open Food Facts, een database die door gebruikers wordt aangevuld.')
+            ->assertSeeText('Producten kunnen daardoor dubbel voorkomen of onjuiste gegevens bevatten, en ontbrekende waarden schatten we zelf in.')
+            ->assertSee('href="https://world.openfoodfacts.org"', false);
+    }
+
     private function fakeYoghurtSearch(): void
     {
         Http::fake([self::PYTHON_URL.'/products/search*' => Http::response([

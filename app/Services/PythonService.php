@@ -8,6 +8,7 @@ use App\Enums\NovaGroup;
 use Illuminate\Container\Attributes\Config;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -16,9 +17,12 @@ use Illuminate\Support\Facades\Http;
  *
  * @phpstan-type Nutrient array{value: float|null, unit: string, estimated: bool}
  * @phpstan-type Nova array{group: int|null, estimated: bool}
+ * @phpstan-type Serving array{size: string|null, grams: float|null}
  * @phpstan-type ScannedProduct array{
  *     barcode: string,
  *     name: string|null,
+ *     brand: string|null,
+ *     serving: Serving,
  *     categories: list<string>,
  *     ingredients_text: string|null,
  *     nutrients: array<string, Nutrient>,
@@ -34,6 +38,8 @@ use Illuminate\Support\Facades\Http;
  * @phpstan-type ScoredProduct array{
  *     barcode: string,
  *     name: string|null,
+ *     brand: string|null,
+ *     serving: Serving,
  *     categories: list<string>,
  *     ingredients_text: string|null,
  *     nova_groups: int|null,
@@ -41,6 +47,15 @@ use Illuminate\Support\Facades\Http;
  *     nutrients: array<string, Nutrient>,
  *     prep_score: PrepScore
  * }
+ * @phpstan-type AlternativeReason array{key: string, original_value: float|null, alternative_value: float|null, points_difference: int, estimated: bool, note: string|null}
+ * @phpstan-type Alternative array{
+ *     product: ScoredProduct,
+ *     category: string,
+ *     category_name: string|null,
+ *     score_difference: int,
+ *     reasons: list<AlternativeReason>
+ * }
+ * @phpstan-type Alternatives array{status: string, alternatives: list<Alternative>}
  */
 final readonly class PythonService
 {
@@ -64,6 +79,12 @@ final readonly class PythonService
      * `estimated_fields` when the group was predicted instead of known.
      */
     private const NOVA_GROUP_KEY = 'nova_group';
+
+    /**
+     * Finding alternatives takes several Open Food Facts searches, so the
+     * answer per barcode is kept for a day.
+     */
+    private const int ALTERNATIVES_CACHE_SECONDS = 86_400;
 
     public function __construct(
         #[Config('services.python_api.url')]
@@ -133,6 +154,87 @@ final readonly class PythonService
     }
 
     /**
+     * Finds comparable products with a clearly better Prep-score. Python
+     * decides what "comparable" and "better" mean (same category, at least
+     * 10 points higher also on known values alone, most alike nutrient
+     * profile and name first) and explains every choice with the factors
+     * that differ most.
+     *
+     * @param  string  $barcode  Validated numeric barcode.
+     * @return Alternatives|null Null when the product is unknown.
+     *
+     * @throws PythonServiceException When the service is unreachable or fails.
+     */
+    public function findAlternatives(string $barcode): ?array
+    {
+        return Cache::remember(
+            "python.alternatives.{$barcode}",
+            self::ALTERNATIVES_CACHE_SECONDS,
+            fn (): ?array => $this->fetchAlternatives($barcode),
+        );
+    }
+
+    /**
+     * @return Alternatives|null
+     *
+     * @throws PythonServiceException When the service is unreachable or fails.
+     */
+    private function fetchAlternatives(string $barcode): ?array
+    {
+        $response = $this->get('products/alternatives', ['barcode' => $barcode]);
+
+        if ($response->notFound()) {
+            return null;
+        }
+
+        if ($response->failed()) {
+            throw PythonServiceException::failedResponse($response->status());
+        }
+
+        $body = $response->json();
+        $alternatives = is_array($body['alternatives'] ?? null) ? $body['alternatives'] : [];
+
+        return [
+            'status' => is_string($body['status'] ?? null) ? $body['status'] : 'none_found',
+            'alternatives' => array_values(array_map(
+                fn (array $alternative): array => $this->toAlternative($alternative),
+                array_filter(
+                    $alternatives,
+                    fn (mixed $alternative): bool => is_array($alternative) && ($alternative['code'] ?? '') !== '' && is_array($alternative['comparison'] ?? null),
+                ),
+            )),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $alternative  Alternative returned by Python.
+     * @return Alternative
+     */
+    private function toAlternative(array $alternative): array
+    {
+        $comparison = $alternative['comparison'];
+        $reasons = is_array($comparison['reasons'] ?? null) ? $comparison['reasons'] : [];
+
+        return [
+            'product' => $this->toScoredProduct($alternative),
+            'category' => (string) ($comparison['category'] ?? ''),
+            'category_name' => is_string($comparison['category_name'] ?? null) ? $comparison['category_name'] : null,
+            'score_difference' => (int) ($comparison['score_difference'] ?? 0),
+            'reasons' => array_values(array_map(
+                fn (array $reason): array => [
+                    'key' => $reason['key'],
+                    'original_value' => is_numeric($reason['original_value'] ?? null) ? (float) $reason['original_value'] : null,
+                    'alternative_value' => is_numeric($reason['alternative_value'] ?? null) ? (float) $reason['alternative_value'] : null,
+                    'points_difference' => (int) ($reason['points_difference'] ?? 0),
+                    'estimated' => ($reason['estimated'] ?? false) === true,
+                    'note' => is_string($reason['note'] ?? null) ? $reason['note'] : null,
+                ],
+                array_filter($reasons, fn (mixed $reason): bool => is_array($reason) && is_string($reason['key'] ?? null)),
+            )),
+        ];
+    }
+
+    /**
      * @param  array<string, string>  $query
      *
      * @throws PythonServiceException When the service is unreachable.
@@ -187,6 +289,11 @@ final readonly class PythonService
         $nutriments = is_array($product['nutriments'] ?? null) ? $product['nutriments'] : [];
         $estimatedFields = is_array($product['estimated_fields'] ?? null) ? $product['estimated_fields'] : [];
         $name = is_string($product['product_name'] ?? null) ? trim($product['product_name']) : '';
+        $brands = is_array($product['brands'] ?? null) ? array_values(array_filter($product['brands'], 'is_string')) : [];
+        $servingSize = is_string($product['serving_size'] ?? null) ? trim($product['serving_size']) : '';
+        $servingGrams = is_numeric($product['serving_quantity'] ?? null) && (float) $product['serving_quantity'] > 0
+            ? (float) $product['serving_quantity']
+            : null;
 
         $nutrients = [];
 
@@ -203,6 +310,8 @@ final readonly class PythonService
         return [
             'barcode' => (string) $product['code'],
             'name' => $name === '' ? null : $name,
+            'brand' => $brands[0] ?? null,
+            'serving' => ['size' => $servingSize === '' ? null : $servingSize, 'grams' => $servingGrams],
             'categories' => array_values(array_filter(
                 is_array($product['categories_tags'] ?? null) ? $product['categories_tags'] : [],
                 'is_string',

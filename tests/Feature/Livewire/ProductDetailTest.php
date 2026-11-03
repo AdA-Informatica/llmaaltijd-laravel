@@ -51,13 +51,34 @@ final class ProductDetailTest extends TestCase
         $component
             ->assertSet('error', null)
             ->assertSet('product.prep_score.total', 15)
-            ->assertSet('product.prep_score.factors.1', ['key' => 'fiber', 'value' => 0.01, 'score' => 0, 'weight' => 10, 'estimated' => true])
+            ->assertSet('product.prep_score.factors.1', ['key' => 'fiber', 'value' => 0.01, 'score' => 0, 'weight' => 10, 'points' => 0, 'estimated' => true, 'note' => null])
             ->assertSeeText('Testpasta')
             ->assertSeeText('Zout')
             ->assertSeeText('Vezels')
             ->assertSeeText('Laag')
             ->assertSeeText('Deze score is deels gebaseerd op geschatte waarden.')
             ->assertSeeText('Prijs telt nog niet mee in de score.');
+    }
+
+    public function test_factors_show_their_points_and_notes(): void
+    {
+        $product = $this->pythonProduct(total: 100);
+        $product['prep_score']['health']['factors'] = [
+            ['key' => 'sugars', 'kind' => 'limit', 'value' => 10.4, 'score' => 69, 'weight' => 50, 'points' => 0, 'estimated' => false, 'note' => 'natural_sugars'],
+            ['key' => 'nova', 'kind' => 'limit', 'value' => 4, 'score' => 0, 'weight' => 30, 'points' => -30, 'estimated' => false, 'note' => null],
+            ['key' => 'fruits_vegetables_legumes', 'kind' => 'bonus', 'value' => 100, 'score' => 100, 'weight' => 20, 'points' => 20, 'estimated' => false, 'note' => null],
+        ];
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($product)]);
+
+        $component = Livewire::test(ProductDetail::class, ['barcode' => self::BARCODE]);
+
+        $component
+            ->assertSeeText('Onbewerkt product: natuurlijke suikers tellen niet mee.')
+            ->assertSeeText('Bewerking (NOVA)')
+            ->assertSeeText('NOVA-groep 4')
+            ->assertSeeText('-30 punten')
+            ->assertSeeText('Groente, fruit en peulvruchten')
+            ->assertSeeText('+20 punten');
     }
 
     public function test_product_without_enough_data_shows_no_score(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Livewire\MealForm;
 use App\Models\Meal;
 use App\Models\Product;
 use App\Models\User;
@@ -86,9 +87,9 @@ final class MealControllerTest extends TestCase
         $response = $this->get(route('meals.create'));
 
         $response->assertOk()
-            ->assertSee('ingredient_product_id_0', false)
-            ->assertSeeText('Tacoschelpen')
-            ->assertSeeText('8711111111111');
+            ->assertSeeLivewire(MealForm::class)
+            ->assertSee('Tacoschelpen', false)
+            ->assertSee('8711111111111', false);
     }
 
     public function test_meal_cannot_reference_another_users_product(): void

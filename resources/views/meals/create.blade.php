@@ -4,10 +4,6 @@
 
 @section('content')
     <x-meal-planning-page :title="__('ui.meals.new')">
-        @include('meals._form', [
-            'action' => route('meals.store'),
-            'method' => 'POST',
-            'submitLabel' => __('ui.meals.save'),
-        ])
+        <livewire:meal-form />
     </x-meal-planning-page>
 @endsection

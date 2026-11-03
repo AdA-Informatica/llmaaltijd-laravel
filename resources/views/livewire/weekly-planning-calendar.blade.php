@@ -83,8 +83,8 @@
                         <a href="{{ route('meals.weeks.edit', $selectedMenu) }}" class="rounded-xl px-3 py-2 text-sm font-medium text-[#467655] hover:bg-[#eaf3e9]">{{ __('ui.week_planning.edit') }}</a>
                     </div>
                     <ul class="flex flex-wrap gap-2">
-                        @foreach ($meal['ingredients'] as $ingredient)
-                            <li class="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">{{ $ingredient['label'] }} <span class="text-slate-400">{{ $ingredient['quantity'] }} {{ $ingredient['unit'] }}</span></li>
+                        @foreach ($meal['products'] as $product)
+                            <li class="rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">{{ $product['name'] }} <span class="text-slate-400">{{ $product['amount'] }} {{ $product['unit'] }}</span></li>
                         @endforeach
                     </ul>
                 </article>

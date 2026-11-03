@@ -43,8 +43,8 @@ final class WeeklyPlanningCalendarTest extends TestCase
     {
         return [
             'date' => $date, 'meal_id' => (string) $meal->getKey(), 'name' => $meal->name,
-            'servings' => $meal->servings, 'recipe_servings' => $meal->servings,
-            'ingredients' => $meal->ingredients,
+            'servings' => 1,
+            'products' => $meal->products,
         ];
     }
 
@@ -180,11 +180,11 @@ final class WeeklyPlanningCalendarTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2026-10-28 12:00:00', 'Europe/Amsterdam'));
         $soup = Meal::factory()->make([
             'id' => 'monday-meal', 'name' => 'Wortelsoep', 'prep_day' => 'Monday',
-            'ingredients' => [['label' => 'Wortelen', 'quantity' => 400, 'unit' => 'g']],
+            'products' => [['product_id' => 'carrot-product', 'name' => 'Wortelen', 'amount' => 400, 'unit' => 'g']],
         ]);
         $pasta = Meal::factory()->make([
             'id' => 'wednesday-meal', 'name' => 'Pasta', 'prep_day' => 'Wednesday',
-            'ingredients' => [['label' => 'Tomaten', 'quantity' => 200, 'unit' => 'g']],
+            'products' => [['product_id' => 'tomato-product', 'name' => 'Tomaten', 'amount' => 200, 'unit' => 'g']],
         ]);
         $user = $this->createUser();
         WeekMenu::factory()->for($user)->create([

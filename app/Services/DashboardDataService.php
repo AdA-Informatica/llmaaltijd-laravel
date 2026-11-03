@@ -40,8 +40,8 @@ final class DashboardDataService
         $uniqueIngredientCount = $plannedMeals
             ->flatMap(
                 fn (array $entry): array => array_column(
-                    $entry['ingredients'],
-                    'label'
+                    $entry['products'],
+                    'name',
                 ),
             )
             ->map(fn (mixed $label): string => mb_strtolower(trim((string) $label)))

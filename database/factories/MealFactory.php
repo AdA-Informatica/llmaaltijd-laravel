@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
-use App\Enums\PrepDay;
 use App\Models\Meal;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -18,11 +17,9 @@ final class MealFactory extends Factory
 
         return [
             'name' => $name,
-            'servings' => fake()->numberBetween(2, 6),
-            'prep_day' => fake()->randomElement(PrepDay::cases())->value,
-            'ingredients' => [
-                ['label' => 'Tomaten', 'quantity' => 400.0, 'unit' => 'g'],
-                ['label' => 'Uien', 'quantity' => 150.0, 'unit' => 'g'],
+            'products' => [
+                ['product_id' => '507f1f77bcf86cd799439031', 'name' => 'Tomaten', 'amount' => 400.0, 'unit' => 'g'],
+                ['product_id' => '507f1f77bcf86cd799439032', 'name' => 'Uien', 'amount' => 150.0, 'unit' => 'g'],
             ],
         ];
     }

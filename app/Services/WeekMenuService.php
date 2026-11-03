@@ -31,8 +31,7 @@ final readonly class WeekMenuService
                 'meal_id' => (string) $meal->getKey(),
                 'name' => $meal->name,
                 'servings' => (int) $entry['servings'],
-                'recipe_servings' => $meal->servings,
-                'ingredients' => $meal->ingredients,
+                'products' => $meal->products ?? [],
             ];
         })->values()->all();
 

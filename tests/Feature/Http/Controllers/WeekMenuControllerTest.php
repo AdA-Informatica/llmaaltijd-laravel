@@ -53,17 +53,17 @@ final class WeekMenuControllerTest extends TestCase
         $this->assertSame(['2026-12-28', '2027-01-01'], array_column($week->entries, 'date'));
         $this->assertSame([2, 6], array_column($week->entries, 'servings'));
         $this->assertSame('Tomatensoep', $week->entries[0]['name']);
-        $this->assertSame(4, $week->entries[0]['recipe_servings']);
-        $this->assertSame(200.0, $week->mealsForDate('2026-12-28')->first()['ingredients'][0]['quantity']);
-        $this->assertSame(60.0, $week->mealsForDate('2026-12-28')->first()['ingredients'][1]['quantity']);
-        $this->assertSame(600.0, $week->mealsForDate('2027-01-01')->first()['ingredients'][0]['quantity']);
-        $this->assertSame(4, $meal->fresh()->servings);
+        $this->assertIsArray($week->getAttributes()['entries']);
+        $this->assertSame(200.0, $week->mealsForDate('2026-12-28')->first()['products'][0]['amount']);
+        $this->assertSame(60.0, $week->mealsForDate('2026-12-28')->first()['products'][1]['amount']);
+        $this->assertSame(600.0, $week->mealsForDate('2027-01-01')->first()['products'][0]['amount']);
+        $this->assertSame(100.0, $meal->fresh()->products[0]['amount']);
 
-        $meal->update(['name' => 'Gewijzigd recept', 'servings' => 10, 'ingredients' => []]);
+        $meal->update(['name' => 'Gewijzigd recept', 'products' => []]);
         $meal->delete();
 
         $this->assertSame('Tomatensoep', $week->fresh()->entries[0]['name']);
-        $this->assertSame(200.0, $week->fresh()->mealsForDate('2026-12-28')->first()['ingredients'][0]['quantity']);
+        $this->assertSame(200.0, $week->fresh()->mealsForDate('2026-12-28')->first()['products'][0]['amount']);
     }
 
     public function test_unselected_days_are_skipped_without_changing_their_planned_dates(): void
@@ -231,7 +231,7 @@ final class WeekMenuControllerTest extends TestCase
         $payload = $this->payload($meal);
         $payload['entries'][] = ['day' => 5, 'meal_id' => (string) $meal->getKey(), 'servings' => 6];
         app(WeekMenuService::class)->save($user, $payload);
-        Meal::factory()->for($user)->create(['name' => 'Niet ingepland', 'servings' => 20]);
+        Meal::factory()->for($user)->create(['name' => 'Niet ingepland']);
         $this->withoutVite();
 
         $response = $this->actingAs($user)->get(route('home.index'));
@@ -253,10 +253,10 @@ final class WeekMenuControllerTest extends TestCase
     private function createMeal(User $user): Meal
     {
         return Meal::factory()->for($user)->create([
-            'name' => 'Tomatensoep', 'servings' => 4,
-            'ingredients' => [
-                ['label' => 'Tomaten', 'quantity' => 400.0, 'unit' => 'g'],
-                ['label' => 'Bouillon', 'quantity' => 120.0, 'unit' => 'ml'],
+            'name' => 'Tomatensoep',
+            'products' => [
+                ['product_id' => '507f1f77bcf86cd799439021', 'name' => 'Tomaten', 'amount' => 100.0, 'unit' => 'g'],
+                ['product_id' => '507f1f77bcf86cd799439022', 'name' => 'Bouillon', 'amount' => 30.0, 'unit' => 'ml'],
             ],
         ]);
     }

@@ -28,8 +28,7 @@ final class WeekMenuFactory extends Factory
                 'meal_id' => '507f1f77bcf86cd799439011',
                 'name' => 'Groentecurry',
                 'servings' => 2,
-                'recipe_servings' => 4,
-                'ingredients' => [['label' => 'Tomaten', 'quantity' => 400.0, 'unit' => 'g']],
+                'products' => [['product_id' => '507f1f77bcf86cd799439012', 'name' => 'Tomaten', 'amount' => 400.0, 'unit' => 'g']],
             ]],
         ];
     }

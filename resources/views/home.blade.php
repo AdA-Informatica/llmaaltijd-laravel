@@ -189,12 +189,13 @@
                         @forelse($meals as $meal)
                             <div class="border-t border-slate-200 pb-2 first:border-t-0">
                                 <p class="font-medium text-[#0f172b] text-[1rem] mt-3">{{ $meal->name }}</p>
-                                <p class="text-[0.9rem] text-gray-400">{{ $meal->created_at->locale('nl')->translatedFormat('l') }} · {{ $meal->servings }} {{ __('ui.dashboard.servings') }}</p>
+                                <p class="text-[0.9rem] text-gray-400">{{ $meal->created_at->locale('nl')->translatedFormat('l') }}</p>
+                                <x-nutriments-total :nutriments="$meal->nutriments ?? []" />
                             </div>
 
                             <div class="flex flex-wrap gap-2 mb-3">
-                                @foreach ($meal->ingredients ?? [] as $ingredient)
-                                    <label for="ingredient" class="text-[#467655] bg-[#f4f8f2] p-2 rounded-2xl text-[0.8rem] font-sans">{{ $ingredient['label'] }}</label>
+                                @foreach ($meal->products ?? [] as $ingredient)
+                                    <label for="ingredient" class="text-[#467655] bg-[#f4f8f2] p-2 rounded-2xl text-[0.8rem] font-sans">{{ $ingredient['name'] }}</label>
                                 @endforeach
                             </div>
                         @empty

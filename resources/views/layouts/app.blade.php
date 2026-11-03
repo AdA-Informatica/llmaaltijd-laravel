@@ -104,8 +104,6 @@
         @endif
 
         @yield('content')
-
-        <script src="{{ asset('vendor/bladewind/js/helpers.js') }}"></script>
     </body>
 
 </html>

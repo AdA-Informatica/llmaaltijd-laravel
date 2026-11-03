@@ -16,6 +16,9 @@ use MongoDB\Laravel\Eloquent\Model;
 #[Connection('mongodb')]
 #[Table('week_menus')]
 #[UseFactory(WeekMenuFactory::class)]
+/**
+ * @property list<array{date: string, meal_id: string, name: string, servings: int, products: list<array{product_id: string, name: string, amount: float|int, unit: string}>}> $entries
+ */
 final class WeekMenu extends Model
 {
     /** @use HasFactory<WeekMenuFactory> */
@@ -27,7 +30,7 @@ final class WeekMenu extends Model
     }
 
     /**
-     * @return Collection<int, array{meal_id: string, name: string, servings: int, ingredients: list<array{label: string, quantity: float, unit: string}>}>
+     * @return Collection<int, array{meal_id: string, name: string, servings: int, products: list<array{product_id: string, name: string, amount: float, unit: string}>}>
      */
     public function mealsForDate(string $date): Collection
     {
@@ -37,16 +40,12 @@ final class WeekMenu extends Model
                 'meal_id' => $entry['meal_id'],
                 'name' => $entry['name'],
                 'servings' => $entry['servings'],
-                'ingredients' => array_map(fn (array $ingredient): array => [
-                    'label' => $ingredient['label'],
-                    'quantity' => round($ingredient['quantity'] * $entry['servings'] / $entry['recipe_servings'], 2),
-                    'unit' => $ingredient['unit'],
-                ], $entry['ingredients']),
+                'products' => array_map(fn (array $product): array => [
+                    'product_id' => $product['product_id'],
+                    'name' => $product['name'],
+                    'amount' => round($product['amount'] * $entry['servings'], 2),
+                    'unit' => $product['unit'],
+                ], $entry['products']),
             ])->values();
-    }
-
-    protected function casts(): array
-    {
-        return ['entries' => 'array'];
     }
 }

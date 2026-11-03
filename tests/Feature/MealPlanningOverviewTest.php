@@ -48,7 +48,7 @@ final class MealPlanningOverviewTest extends TestCase
         $this->withoutVite();
         $this->actingAs(User::factory()->make()->setRelation('meals', new Collection));
 
-        $view = $this->view('meals.index');
+        $view = $this->view('meals.index', ['meals' => new Collection]);
 
         $view->assertSeeInOrder(['Deze week', 'Week plannen', 'Maaltijd maken']);
         $view->assertSee(route('meals.weeks.create'))->assertSee(route('meals.create'));
@@ -59,7 +59,7 @@ final class MealPlanningOverviewTest extends TestCase
     {
         $this->withoutVite();
         $this->actingAs(User::factory()->make()->setRelation('meals', new Collection));
-        $meal = Meal::factory()->make(['id' => 'saved-meal', 'name' => '<script>Recipe</script>', 'servings' => 4]);
+        $meal = Meal::factory()->make(['id' => 'saved-meal', 'name' => '<script>Recipe</script>']);
 
         $view = $this->view('meals.week-create', [
             'meals' => collect([$meal]),
@@ -92,37 +92,20 @@ final class MealPlanningOverviewTest extends TestCase
         $view->assertSeeText('Begin met je eerste maaltijd')->assertSee(route('meals.create'));
     }
 
-    public function test_create_meal_renders_the_existing_submission_fields_and_ingredient_editor(): void
+    public function test_create_meal_renders_the_livewire_form_without_a_prep_day(): void
     {
         $this->withoutVite();
+        $user = User::factory()->create();
 
-        $response = $this->actingAs(User::factory()->make())->get(route('meals.create'));
+        $response = $this->actingAs($user)->get(route('meals.create'));
 
-        $response->assertOk()->assertSeeText(['Naam van de maaltijd', 'Ingrediënt toevoegen', 'Opslaan'])
-            ->assertSee('action="'.route('meals.store').'"', false)
-            ->assertDontSee('name="prep_day"', false)
+        $response->assertOk()->assertSeeText(['Nieuwe maaltijd', 'Naam van de maaltijd', 'Voeg de ingrediënten voor één portie toe.', 'Ingrediënt toevoegen', 'Opslaan'])
+            ->assertSee('wire:submit="save"', false)
+            ->assertSee(route('meals.index'))
             ->assertDontSee('name="servings"', false)
-            ->assertDontSee('name="ingredient_label_0"', false)
-            ->assertDontSee('name="ingredient_quantity_0"', false)
-            ->assertDontSee('name="ingredient_unit_0"', false)
-            ->assertSee('data-add-ingredient', false)
-            ->assertSee('data-ingredient-template', false);
-    }
-
-    public function test_create_meal_restores_input_after_validation_errors(): void
-    {
-        $this->withoutVite();
-
-        $response = $this->actingAs(User::factory()->make())->withSession(['_old_input' => [
-            'name' => 'Tomatensoep',
-            'servings' => 3,
-            'prep_day' => 'Friday',
-            'ingredients' => [['label' => 'Tomaten', 'quantity' => 500, 'unit' => 'g']],
-        ]])->get(route('meals.create'));
-
-        $response->assertOk()->assertSee('value="Tomatensoep"', false)
-            ->assertSee('value="Tomaten"', false)
-            ->assertSee('value="500"', false);
+            ->assertDontSee('prep_day', false)
+            ->assertDontSee('prepDay', false);
+        $user->delete();
     }
 
     #[TestWith(['meals.index'])]

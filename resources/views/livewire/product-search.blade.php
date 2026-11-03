@@ -1,54 +1,89 @@
-<div>
-    <form wire:submit="search" class="flex flex-col gap-3 sm:flex-row">
+<div class="flex flex-col gap-6">
+    <form wire:submit="search" role="search" class="flex gap-2">
         <label for="product-search" class="sr-only">{{ __('ui.products.search_label') }}</label>
-        <input
-            id="product-search"
-            type="search"
-            wire:model="form.searchTerm"
-            placeholder="{{ __('ui.products.search_placeholder') }}"
-            autocomplete="off"
-            class="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:ring-2 focus:ring-slate-200 focus:outline-none"
-        >
-        <x-bladewind::button class="w-full sm:w-auto" can_submit="true" type="primary" icon="magnifying-glass" radius="medium" uppercasing="false">
+        <div class="relative min-w-0 flex-1">
+            <x-bladewind::icon name="magnifying-glass" class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-slate-500" />
+            <input
+                id="product-search"
+                type="search"
+                wire:model="form.searchTerm"
+                placeholder="{{ __('ui.products.search_placeholder') }}"
+                autocomplete="off"
+                enterkeyhint="search"
+                @error('form.searchTerm') aria-invalid="true" aria-describedby="product-search-error" @enderror
+                class="app-control w-full pl-11"
+            >
+        </div>
+        <x-button submit icon="magnifying-glass" class="shrink-0 px-4! sm:px-5! [&>span]:sr-only sm:[&>span]:not-sr-only" wire:loading.attr="disabled" wire:target="search">
             {{ __('ui.products.search') }}
-        </x-bladewind::button>
+        </x-button>
     </form>
 
     @error('form.searchTerm')
-        <p class="mt-2 text-sm text-red-600">{{ $message }}</p>
+        <p id="product-search-error" class="-mt-4 flex items-center gap-1 text-sm font-medium text-red-700">
+            <x-bladewind::icon name="exclamation-circle" class="size-4 shrink-0" />
+            {{ $message }}
+        </p>
     @enderror
 
-    <p wire:loading wire:target="search" class="mt-6 text-sm font-medium text-slate-500" role="status">
-        {{ __('ui.products.loading') }}
-    </p>
+    <div wire:loading.flex wire:target="search" class="flex-col gap-2" role="status" aria-label="{{ __('ui.products.loading') }}">
+        @foreach (range(1, 4) as $placeholder)
+            <div class="h-20 animate-pulse rounded-2xl bg-slate-200/70"></div>
+        @endforeach
+    </div>
 
-    <div wire:loading.remove wire:target="search" class="mt-6">
+    <div wire:loading.remove wire:target="search">
         @if ($error !== null)
             <x-bladewind::alert type="error" :show_close_icon="false">{{ $error }}</x-bladewind::alert>
         @elseif ($products === null)
-            <p class="text-sm text-slate-500">{{ __('ui.products.intro') }}</p>
+            <x-card :title="__('ui.products.saved_title')" :description="__('ui.products.saved_description')">
+                @if ($savedProducts->isEmpty())
+                    <div class="flex flex-col items-start gap-4">
+                        <p class="text-slate-600">{{ __('ui.products.saved_empty') }}</p>
+                        <x-button :href="route('scanner.index')" variant="secondary" icon="qr-code" class="w-full lg:hidden">{{ __('ui.products.scan') }}</x-button>
+                    </div>
+                @else
+                    <ul class="-mx-3 -mb-2">
+                        @foreach ($savedProducts as $product)
+                            <li>
+                                <x-link-row :href="route('products.show', $product->barcode)" icon="shopping-bag" :title="$product->name ?? __('ui.scanner.unnamed_product')" :description="__('ui.scanner.barcode', ['barcode' => $product->barcode])" />
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </x-card>
         @elseif ($products === [])
-            <x-bladewind::empty-state heading="{{ __('ui.products.empty') }}" :show_image="false" />
+            <x-card>
+                <p class="text-slate-600">{{ __('ui.products.empty') }}</p>
+            </x-card>
         @else
-            <ul class="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            <h2 class="mb-3 text-lg font-semibold text-slate-900">{{ __('ui.products.results') }}</h2>
+            <ul class="grid gap-3 lg:grid-cols-2">
                 @foreach ($products as $product)
-                    <li wire:key="product-{{ $product['barcode'] }}" class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center">
-                        <a href="{{ route('products.show', array_filter([$product['barcode'], 'q' => $query])) }}" class="flex min-w-0 items-center justify-between gap-4">
-                            <div class="min-w-0">
-                                <p class="truncate font-semibold text-slate-900">{{ $product['name'] ?? __('ui.scanner.unnamed_product') }}</p>
-                                <p class="mt-1 text-sm text-slate-500">{{ __('ui.scanner.barcode', ['barcode' => $product['barcode']]) }}</p>
-                                @if ($product['prep_score']['based_on_estimates'])
-                                    <x-estimated-badge class="mt-2" />
-                                @endif
-                            </div>
+                    @php($isSaved = in_array($product['barcode'], $savedBarcodes, true))
+                    <li wire:key="product-{{ $product['barcode'] }}" class="flex min-w-0 items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2 pl-4">
+                        <a href="{{ route('products.show', array_filter([$product['barcode'], 'q' => $query])) }}" class="flex min-w-0 flex-1 items-center gap-3 py-2">
                             <x-prep-score-badge :total="$product['prep_score']['total']" />
+                            <span class="min-w-0">
+                                <span class="line-clamp-2 font-semibold text-slate-900 wrap-anywhere">{{ $product['name'] ?? __('ui.scanner.unnamed_product') }}</span>
+                                <span class="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+                                    {{ $product['barcode'] }}
+                                    @if ($product['prep_score']['based_on_estimates'])
+                                        <x-estimated-badge />
+                                    @endif
+                                </span>
+                            </span>
                         </a>
-                        @if (in_array($product['barcode'], $savedBarcodes, true))
-                            <span class="shrink-0 text-sm font-medium text-emerald-700">{{ __('ui.products.saved_to_catalog') }}</span>
+                        @if ($isSaved)
+                            <span class="flex size-12 shrink-0 items-center justify-center rounded-xl text-primary-600" title="{{ __('ui.products.saved') }}">
+                                <x-bladewind::icon name="check-circle" type="solid" class="size-6" />
+                                <span class="sr-only">{{ __('ui.products.saved') }}</span>
+                            </span>
                         @else
-                            <x-bladewind::button type="secondary" radius="medium" uppercasing="false" wire:click="addToCatalog('{{ $product['barcode'] }}')" wire:loading.attr="disabled" wire:target="addToCatalog">
-                                {{ __('ui.products.save_to_catalog') }}
-                            </x-bladewind::button>
+                            <button type="button" wire:click="addToCatalog('{{ $product['barcode'] }}')" wire:loading.attr="disabled" wire:target="addToCatalog('{{ $product['barcode'] }}')" class="flex size-12 shrink-0 items-center justify-center rounded-xl text-primary-700 hover:bg-primary-50 disabled:opacity-50">
+                                <x-bladewind::icon name="plus-circle" class="size-7" />
+                                <span class="sr-only">{{ __('ui.products.save_to_catalog') }}</span>
+                            </button>
                         @endif
                     </li>
                 @endforeach

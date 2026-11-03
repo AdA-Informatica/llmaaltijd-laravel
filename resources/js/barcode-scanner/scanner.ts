@@ -3,14 +3,16 @@
  */
 
 import {
-    captureFrozenFrame,
-    clearFrozenFrame,
+    createFrozenFrame,
+    displayedVideoSize,
     focusCamera,
+    intrinsicVideoSize,
     nextVideoFrame,
     releaseStream,
     VIDEO_CONSTRAINTS,
 } from './camera';
-import { detectBarcode, readyDetector } from './detector';
+import { createGuideDetector, readyDetector } from './detector';
+import { requiredElement } from './dom';
 import {
     guideBox,
     measuredBarcodeBox,
@@ -18,48 +20,87 @@ import {
 } from './geometry';
 import { createOutlineController } from './outline';
 import type {
+    BarcodeCorners,
     BarcodeDetectorInstance,
     BarcodeScannedDetail,
     Box,
     DetectedBarcode,
+    Dimensions,
+    MeasuredBarcode,
     MountedScanner,
     ScannerState,
 } from './types';
 
+/** Which message, if any, is announced to assistive technology. */
+type Announcement = 'none' | 'default' | 'success';
+
+/** How one scanner state is presented beyond the data-state attribute. */
+interface StatePresentation {
+    showsOutline: boolean;
+    announcement: Announcement;
+}
+
+/** Presentation of every scanner state; component CSS styles the rest. */
+const STATE_PRESENTATION: Record<ScannerState, StatePresentation> = {
+    starting: { showsOutline: false, announcement: 'default' },
+    searching: { showsOutline: true, announcement: 'default' },
+    detected: { showsOutline: true, announcement: 'none' },
+    success: { showsOutline: true, announcement: 'success' },
+    complete: { showsOutline: true, announcement: 'success' },
+    error: { showsOutline: false, announcement: 'default' },
+    disabled: { showsOutline: false, announcement: 'default' },
+};
+
+/** States that show a frozen frame with the outline on the confirmed barcode. */
+const FROZEN_STATES: ReadonlySet<ScannerState> = new Set(['detected', 'success', 'complete']);
+
+/** A confirmed barcode in source-video coordinates, kept to re-fit the outline on resize. */
+interface FrozenBarcode {
+    corners: BarcodeCorners;
+    video: Dimensions;
+}
+
+/** The last confirmed scan, kept for the session so returning to the page can show it again. */
+interface StoredResult extends FrozenBarcode {
+    barcode: string;
+    frame: string;
+}
+
+const RESULT_STORAGE_KEY = 'barcode-scanner:result';
+
+const LOG_PREFIX = '[barcode-scanner]';
+
 /**
- * Finds required component markup and fails with a useful selector when the
- * Blade contract and TypeScript implementation drift apart.
+ * Reads the stored result for a barcode, if this session has one.
  *
- * @param root Scanner component root.
- * @param selector Selector relative to the scanner root.
+ * @param barcode Barcode the page wants to show again.
  */
-function requiredElement<T extends Element>(root: HTMLElement, selector: string): T {
-    const element = root.querySelector<T>(selector);
+function storedResultFor(barcode: string): StoredResult | null {
+    try {
+        const result = JSON.parse(sessionStorage.getItem(RESULT_STORAGE_KEY) ?? 'null') as StoredResult | null;
 
-    if (element === null) {
-        throw new Error(`Barcode scanner element is missing: ${selector}`);
+        return result?.barcode === barcode ? result : null;
+    } catch {
+        return null;
     }
-
-    return element;
 }
 
 /**
- * Returns a required canvas context with an error that identifies its purpose.
+ * Keeps or clears the last confirmed scan. Storage can be unavailable or full,
+ * in which case returning to the page simply starts a new scan.
  *
- * @param canvas Canvas that owns the requested context.
- * @param options Optional rendering-context configuration.
+ * @param result Result to keep, or null to forget the current one.
  */
-function requiredCanvasContext(
-    canvas: HTMLCanvasElement,
-    options?: CanvasRenderingContext2DSettings,
-): CanvasRenderingContext2D {
-    const context = canvas.getContext('2d', options);
-
-    if (context === null) {
-        throw new Error('Barcode scanner could not create a 2D canvas context.');
+function storeResult(result: StoredResult | null): void {
+    try {
+        if (result === null) {
+            sessionStorage.removeItem(RESULT_STORAGE_KEY);
+        } else {
+            sessionStorage.setItem(RESULT_STORAGE_KEY, JSON.stringify(result));
+        }
+    } catch {
+        // Session storage is optional.
     }
-
-    return context;
 }
 
 /**
@@ -68,17 +109,20 @@ function requiredCanvasContext(
  * The scanner starts automatically and owns its camera, listeners and
  * asynchronous work until destroy is called.
  *
+ * Every asynchronous sequence captures a run identifier. Stopping, disabling
+ * or restarting increments the current run, so stale sequences end at their
+ * next checkpoint instead of touching the camera or the rendered state.
+ *
  * @param root Scanner component root.
  */
 export function mountScanner(root: HTMLElement): MountedScanner {
     const video = requiredElement<HTMLVideoElement>(root, '[data-camera-video]');
-    const frozenFrame = requiredElement<HTMLCanvasElement>(root, '[data-camera-frame]');
+    const frozenFrameCanvas = requiredElement<HTMLCanvasElement>(root, '[data-camera-frame]');
     const outline = requiredElement<HTMLElement>(root, '[data-barcode-outline]');
     const message = requiredElement<HTMLElement>(root, '[data-barcode-message]');
     const messageAnnouncement = requiredElement<HTMLElement>(root, '[data-barcode-message-announcement]');
-    const detectionCanvas = document.createElement('canvas');
-    const detectionContext = requiredCanvasContext(detectionCanvas, { willReadFrequently: true });
-    const frozenFrameContext = requiredCanvasContext(frozenFrame);
+    const detectInGuide = createGuideDetector(video);
+    const frozenFrame = createFrozenFrame(video, frozenFrameCanvas);
     const listenerController = new AbortController();
     const outlineController = createOutlineController({
         root,
@@ -91,24 +135,66 @@ export function mountScanner(root: HTMLElement): MountedScanner {
         overlayBackground: requiredElement<SVGRectElement>(root, '[data-scan-overlay-background]'),
     });
 
+    let state: ScannerState = 'starting';
     let activeStream: MediaStream | null = null;
-    let enabled = true;
-    let hasShownIntro = false;
-    let runId = 0;
+    let activeStreamRun = 0;
+    let frozenBarcode: FrozenBarcode | null = null;
+    let isEnabled = true;
+    let hasRevealedGuide = false;
+    let resumeWhenVisible = false;
+    let currentRun = 0;
+
+    /**
+     * Invalidates all pending asynchronous work and returns the new run identifier.
+     */
+    const invalidateRuns = (): number => ++currentRun;
+
+    /**
+     * Determines whether a captured run identifier is still current.
+     *
+     * @param run Captured asynchronous run identifier.
+     */
+    const isCurrentRun = (run: number): boolean => run === currentRun;
+
+    /**
+     * Determines whether a run is current and still owns its camera stream.
+     *
+     * @param run Captured asynchronous run identifier.
+     * @param stream Stream belonging to that run.
+     */
+    const ownsStream = (run: number, stream: MediaStream): boolean => (
+        isCurrentRun(run) && activeStream === stream
+    );
+
+    /**
+     * Resolves the text announced to assistive technology.
+     *
+     * @param announcement Message kind for the current state.
+     */
+    const announcementText = (announcement: Announcement): string => {
+        if (announcement === 'none') {
+            return '';
+        }
+
+        if (announcement === 'success') {
+            return message.dataset.successMessage ?? '';
+        }
+
+        return message.dataset.defaultMessage ?? '';
+    };
 
     /**
      * Updates the visual state exposed to component CSS.
      *
-     * @param state New scanner state.
+     * @param nextState New scanner state.
      */
-    const setState = (state: ScannerState): void => {
-        root.dataset.state = state;
-        outline.hidden = !['searching', 'detected', 'success', 'complete'].includes(state);
-        messageAnnouncement.textContent = state === 'detected'
-            ? ''
-            : ['success', 'complete'].includes(state)
-                ? message.dataset.successMessage ?? ''
-                : message.dataset.defaultMessage ?? '';
+    const setState = (nextState: ScannerState): void => {
+        const presentation = STATE_PRESENTATION[nextState];
+
+        state = nextState;
+        root.dataset.state = nextState;
+        outline.hidden = !presentation.showsOutline;
+        messageAnnouncement.textContent = announcementText(presentation.announcement);
     };
 
     /**
@@ -118,24 +204,58 @@ export function mountScanner(root: HTMLElement): MountedScanner {
 
     /**
      * Displays the responsive guide used for both user positioning and capture.
+     * Only the first guide of a mounted scanner is revealed with an animation.
      */
     const showGuide = (): void => {
         const guide = currentGuide();
 
-        if (hasShownIntro) {
+        if (hasRevealedGuide) {
             outlineController.place(guide);
         } else {
-            hasShownIntro = true;
+            hasRevealedGuide = true;
             void outlineController.reveal(guide);
         }
 
         setState('searching');
     };
 
-    const resizeObserver = new ResizeObserver(() => {
-        if (root.dataset.state === 'searching') {
-            showGuide();
+    /**
+     * Maps the frozen barcode onto the scanner's current size, matching the
+     * object-cover scaling of the frozen frame.
+     *
+     * @param barcode Confirmed barcode in source-video coordinates.
+     * @param display Rendered scanner size.
+     */
+    const measureFrozenBarcode = (barcode: FrozenBarcode, display: Dimensions): MeasuredBarcode => (
+        measuredBarcodeBox(videoPointsToScreen(barcode.corners, display, barcode.video))
+    );
+
+    /**
+     * Fits the outline and message of a frozen result to the scanner's current
+     * size. A collapsed scanner (zero height) is skipped until it is visible.
+     */
+    const fitFrozenOutline = (): void => {
+        if (frozenBarcode === null || !FROZEN_STATES.has(state) || root.clientHeight === 0) {
+            return;
         }
+
+        const measured = measureFrozenBarcode(frozenBarcode, { width: root.clientWidth, height: root.clientHeight });
+
+        outlineController.fit(measured.box, measured.angle);
+    };
+
+    /**
+     * Keeps the guide or the confirmed outline aligned while the drawer changes
+     * the scanner's size.
+     */
+    const resizeObserver = new ResizeObserver(() => {
+        if (state === 'searching') {
+            showGuide();
+
+            return;
+        }
+
+        fitFrozenOutline();
     });
 
     /**
@@ -153,17 +273,57 @@ export function mountScanner(root: HTMLElement): MountedScanner {
     };
 
     /**
+     * Releases a stream whose run was invalidated while it was starting.
+     *
+     * Returns true when the stream was stale and the caller must stop.
+     *
+     * @param run Captured asynchronous run identifier.
+     * @param stream Stream belonging to that run.
+     */
+    const releaseStaleStream = (run: number, stream: MediaStream): boolean => {
+        if (ownsStream(run, stream)) {
+            return false;
+        }
+
+        // A newer run adopted this stream because the scanner was disabled and
+        // enabled again while the camera was starting; it must stay open.
+        if (activeStream === stream && activeStreamRun !== run) {
+            return true;
+        }
+
+        releaseOwnedStream(stream);
+
+        return true;
+    };
+
+    /**
      * Invalidates pending work, releases the camera and resets rendered media.
      */
     const stop = (): void => {
-        runId += 1;
-        const stream = activeStream;
-
-        releaseOwnedStream(stream);
+        invalidateRuns();
+        releaseOwnedStream(activeStream);
         video.pause();
         video.srcObject = null;
-        clearFrozenFrame(video, frozenFrame, frozenFrameContext);
+        frozenFrame.clear();
+        frozenBarcode = null;
         outlineController.reset();
+    };
+
+    /**
+     * Logs a failure of the current run and shows the error state. Failures of
+     * stale runs are expected side effects of stopping and are ignored.
+     *
+     * @param run Captured asynchronous run identifier.
+     * @param error Failure raised by the run.
+     */
+    const failRun = (run: number, error: unknown): void => {
+        if (!isCurrentRun(run)) {
+            return;
+        }
+
+        console.error(LOG_PREFIX, error);
+        stop();
+        setState('error');
     };
 
     /**
@@ -173,12 +333,52 @@ export function mountScanner(root: HTMLElement): MountedScanner {
      * @param barcode Confirmed detector result in source-video coordinates.
      */
     const placeDetectedBarcode = (barcode: DetectedBarcode): Promise<void> => {
-        const display = { width: video.clientWidth, height: video.clientHeight };
-        const videoDimensions = { width: video.videoWidth, height: video.videoHeight };
-        const points = videoPointsToScreen(barcode.corners, display, videoDimensions);
-        const measured = measuredBarcodeBox(points);
+        frozenBarcode = { corners: barcode.corners, video: intrinsicVideoSize(video) };
+        const measured = measureFrozenBarcode(frozenBarcode, displayedVideoSize(video));
 
         return outlineController.animateTo(measured.box, measured.angle);
+    };
+
+    /**
+     * Announces a confirmed barcode to the application.
+     *
+     * @param barcode Confirmed detector result.
+     */
+    const publishBarcode = (barcode: DetectedBarcode): void => {
+        root.dispatchEvent(new CustomEvent<BarcodeScannedDetail>('barcode-scanned', {
+            bubbles: true,
+            detail: {
+                barcode: barcode.value,
+                format: barcode.format,
+                cornerPoints: barcode.corners.map((point) => ({ ...point })),
+            },
+        }));
+    };
+
+    /**
+     * Freezes the confirmed frame, releases the camera and starts morphing the
+     * outline onto the barcode.
+     *
+     * The outline is measured before the video is hidden, because a hidden
+     * video no longer has a rendered size.
+     *
+     * @param barcode Confirmed detector result.
+     * @param stream Stream belonging to the confirming scanner run.
+     */
+    const freezeOnBarcode = (barcode: DetectedBarcode, stream: MediaStream): Promise<void> => {
+        frozenFrame.capture();
+        const outlineAnimation = placeDetectedBarcode(barcode);
+
+        if (frozenBarcode !== null) {
+            storeResult({ ...frozenBarcode, barcode: barcode.value, frame: frozenFrame.toDataUrl() });
+        }
+
+        frozenFrame.show();
+        releaseOwnedStream(stream);
+        video.srcObject = null;
+        setState('detected');
+
+        return outlineAnimation;
     };
 
     /**
@@ -195,41 +395,24 @@ export function mountScanner(root: HTMLElement): MountedScanner {
         stream: MediaStream,
         run: number,
     ): Promise<void> => {
-        if (run !== runId || activeStream !== stream) {
+        publishBarcode(barcode);
+
+        // Event listeners may synchronously disable or restart the scanner.
+        if (!ownsStream(run, stream)) {
             return;
         }
 
-        root.dispatchEvent(new CustomEvent<BarcodeScannedDetail>('barcode-scanned', {
-            bubbles: true,
-            detail: {
-                barcode: barcode.value,
-                format: barcode.format,
-                cornerPoints: barcode.corners.map((point) => ({ ...point })),
-            },
-        }));
+        await freezeOnBarcode(barcode, stream);
 
-        if (run !== runId || activeStream !== stream) {
+        if (!isCurrentRun(run)) {
             return;
         }
 
-        captureFrozenFrame(video, frozenFrame, frozenFrameContext);
-        const outlineAnimation = placeDetectedBarcode(barcode);
-
-        frozenFrame.hidden = false;
-        video.hidden = true;
-        releaseOwnedStream(stream);
-        video.srcObject = null;
-        setState('detected');
-        await outlineAnimation;
-
-        if (run !== runId) {
-            return;
-        }
-
+        outlineController.anchorMessage();
         setState('success');
         await outlineController.animateSuccess();
 
-        if (run === runId) {
+        if (isCurrentRun(run)) {
             setState('complete');
         }
     };
@@ -247,39 +430,27 @@ export function mountScanner(root: HTMLElement): MountedScanner {
         stream: MediaStream,
         run: number,
     ): Promise<void> => {
-        while (activeStream === stream && run === runId) {
-            const barcode = await detectBarcode(
-                detector,
-                video,
-                detectionCanvas,
-                detectionContext,
-                currentGuide(),
-            );
+        while (ownsStream(run, stream)) {
+            const candidate = await detectInGuide(detector, currentGuide());
 
-            if (run !== runId || activeStream !== stream) {
+            if (!ownsStream(run, stream)) {
                 return;
             }
 
-            if (barcode === null) {
+            if (candidate === null) {
                 await nextVideoFrame(video);
 
                 continue;
             }
 
             video.pause();
-            const confirmedBarcode = await detectBarcode(
-                detector,
-                video,
-                detectionCanvas,
-                detectionContext,
-                currentGuide(),
-            );
+            const confirmedBarcode = await detectInGuide(detector, currentGuide());
 
-            if (run !== runId || activeStream !== stream) {
+            if (!ownsStream(run, stream)) {
                 return;
             }
 
-            if (confirmedBarcode === null || confirmedBarcode.value !== barcode.value) {
+            if (confirmedBarcode === null || confirmedBarcode.value !== candidate.value) {
                 await video.play();
 
                 continue;
@@ -292,21 +463,51 @@ export function mountScanner(root: HTMLElement): MountedScanner {
     };
 
     /**
+     * Shows the guide and scans until a barcode is confirmed or the run ends.
+     *
+     * @param detector Active native or polyfilled barcode detector.
+     * @param stream Stream belonging to the active scanner run.
+     * @param run Captured asynchronous run identifier.
+     */
+    const startSearching = (
+        detector: BarcodeDetectorInstance,
+        stream: MediaStream,
+        run: number,
+    ): Promise<void> => {
+        showGuide();
+
+        return scan(detector, stream, run);
+    };
+
+    /**
+     * Makes a new camera stream the active stream of a run and shows it live.
+     *
+     * @param stream Newly opened camera stream.
+     * @param run Run that opened the stream.
+     */
+    const attachStream = (stream: MediaStream, run: number): void => {
+        activeStream = stream;
+        activeStreamRun = run;
+        frozenFrame.clear();
+        video.srcObject = stream;
+    };
+
+    /**
      * Requests camera access and begins scanning for the current component run.
      */
     const start = async (): Promise<void> => {
-        if (!enabled) {
+        if (!isEnabled) {
             return;
         }
 
         stop();
-        const run = ++runId;
+        const run = invalidateRuns();
         setState('starting');
 
         try {
             const detector = await readyDetector();
 
-            if (run !== runId) {
+            if (!isCurrentRun(run)) {
                 return;
             }
 
@@ -315,41 +516,49 @@ export function mountScanner(root: HTMLElement): MountedScanner {
                 video: VIDEO_CONSTRAINTS,
             });
 
-            if (run !== runId) {
+            if (!isCurrentRun(run)) {
                 releaseStream(stream);
 
                 return;
             }
 
-            activeStream = stream;
-            clearFrozenFrame(video, frozenFrame, frozenFrameContext);
-            video.srcObject = stream;
+            attachStream(stream, run);
             await video.play();
 
-            if (run !== runId || activeStream !== stream) {
-                releaseOwnedStream(stream);
-
+            if (releaseStaleStream(run, stream)) {
                 return;
             }
 
             await focusCamera(stream);
 
-            if (run !== runId || activeStream !== stream) {
-                releaseOwnedStream(stream);
-
+            if (releaseStaleStream(run, stream)) {
                 return;
             }
 
-            showGuide();
-            await scan(detector, stream, run);
+            await startSearching(detector, stream, run);
         } catch (error: unknown) {
-            if (run !== runId) {
+            failRun(run, error);
+        }
+    };
+
+    /**
+     * Resumes scanning on a camera stream that stayed open while disabled.
+     *
+     * @param stream Stream kept open by the disabled scanner.
+     * @param run Captured asynchronous run identifier.
+     */
+    const resume = async (stream: MediaStream, run: number): Promise<void> => {
+        try {
+            const detector = await readyDetector();
+            await video.play();
+
+            if (!ownsStream(run, stream)) {
                 return;
             }
 
-            console.error('[barcode-scanner]', error);
-            stop();
-            setState('error');
+            await startSearching(detector, stream, run);
+        } catch (error: unknown) {
+            failRun(run, error);
         }
     };
 
@@ -357,12 +566,18 @@ export function mountScanner(root: HTMLElement): MountedScanner {
      * Pauses scanning without releasing the camera or unmounting the component.
      */
     const disable = (): void => {
-        if (!enabled) {
+        if (!isEnabled) {
             return;
         }
 
-        enabled = false;
-        runId += 1;
+        isEnabled = false;
+
+        // A frozen result has no camera to pause and stays on screen.
+        if (frozenBarcode !== null) {
+            return;
+        }
+
+        invalidateRuns();
         setState('disabled');
     };
 
@@ -371,11 +586,16 @@ export function mountScanner(root: HTMLElement): MountedScanner {
      * camera stream when one is still available.
      */
     const enable = (): void => {
-        if (enabled) {
+        if (isEnabled) {
             return;
         }
 
-        enabled = true;
+        isEnabled = true;
+
+        // A frozen result stays until restart is requested explicitly.
+        if (frozenBarcode !== null) {
+            return;
+        }
 
         if (activeStream === null) {
             void start();
@@ -384,37 +604,96 @@ export function mountScanner(root: HTMLElement): MountedScanner {
         }
 
         const stream = activeStream;
-        const run = ++runId;
+        const run = invalidateRuns();
+        activeStreamRun = run;
 
-        void Promise.resolve().then(async () => {
-            try {
-                const detector = await readyDetector();
-                await video.play();
-
-                if (run !== runId || activeStream !== stream) {
-                    return;
-                }
-
-                showGuide();
-                await scan(detector, stream, run);
-            } catch (error: unknown) {
-                if (run !== runId) {
-                    return;
-                }
-
-                console.error('[barcode-scanner]', error);
-                stop();
-                setState('error');
-            }
-        });
+        void Promise.resolve().then(() => resume(stream, run));
     };
 
-    window.addEventListener('pagehide', stop, { signal: listenerController.signal });
+    /**
+     * Discards the current result and scans again, or waits for enable when
+     * the scanner is disabled.
+     */
+    const restart = (): void => {
+        storeResult(null);
+        stop();
+
+        if (isEnabled) {
+            void start();
+        } else {
+            setState('disabled');
+        }
+    };
+
+    /**
+     * Shows a stored result again instead of starting the camera, falling back
+     * to a new scan when the frame cannot be restored.
+     *
+     * @param result Result stored by an earlier visit in this session.
+     */
+    const restoreResult = async (result: StoredResult): Promise<void> => {
+        const run = invalidateRuns();
+        const restored = await frozenFrame.restore(result.frame);
+
+        if (!isCurrentRun(run)) {
+            return;
+        }
+
+        if (!restored) {
+            void start();
+
+            return;
+        }
+
+        frozenBarcode = { corners: result.corners, video: result.video };
+        setState('complete');
+        fitFrozenOutline();
+    };
+
+    /**
+     * Releases a live or starting camera while the page is hidden or stored in
+     * the back-forward cache. A confirmed result keeps its frozen frame.
+     */
+    const suspend = (): void => {
+        if (activeStream === null && state !== 'starting') {
+            return;
+        }
+
+        resumeWhenVisible = true;
+        stop();
+    };
+
+    /**
+     * Restarts a camera released by suspend once the page is visible again.
+     */
+    const wake = (): void => {
+        if (!resumeWhenVisible) {
+            return;
+        }
+
+        resumeWhenVisible = false;
+
+        if (isEnabled) {
+            void start();
+        }
+    };
+
+    window.addEventListener('pagehide', suspend, { signal: listenerController.signal });
+    window.addEventListener('pageshow', wake, { signal: listenerController.signal });
+    document.addEventListener('visibilitychange', () => (document.hidden ? suspend() : wake()), { signal: listenerController.signal });
     root.addEventListener('barcode-scanner:disable', disable, { signal: listenerController.signal });
     root.addEventListener('barcode-scanner:enable', enable, { signal: listenerController.signal });
+    root.addEventListener('barcode-scanner:restart', restart, { signal: listenerController.signal });
 
     resizeObserver.observe(root);
-    void start();
+
+    const storedResult = storedResultFor(root.dataset.restoreBarcode ?? '');
+
+    if (storedResult === null) {
+        void start();
+    } else {
+        void restoreResult(storedResult);
+    }
 
     return {
         enable,
@@ -424,7 +703,7 @@ export function mountScanner(root: HTMLElement): MountedScanner {
          * Releases all component resources and allows the root to be mounted again.
          */
         destroy(): void {
-            enabled = false;
+            isEnabled = false;
             stop();
             listenerController.abort();
             resizeObserver.disconnect();

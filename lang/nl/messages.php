@@ -3,6 +3,23 @@
 declare(strict_types=1);
 
 return [
+    'week_menus' => [
+        'created' => 'Weekmenu opgeslagen.',
+        'updated' => 'Weekmenu bijgewerkt.',
+        'validation' => [
+            'week_required' => 'Kies de startdatum van je weekmenu.',
+            'week_invalid' => 'Kies een geldige startdatum.',
+            'monday' => 'Een weekmenu begint op maandag.',
+            'duplicate' => 'Je hebt al een weekmenu voor deze week. Bewerk het bestaande weekmenu.',
+            'prep_required' => 'Kies een voorbereidingsdatum.',
+            'prep_invalid' => 'Kies een geldige voorbereidingsdatum.',
+            'meals_required' => 'Plan minimaal één maaltijd.',
+            'day_invalid' => 'Kies een dag binnen de geselecteerde week.',
+            'day_duplicate' => 'Plan maximaal één maaltijd per dag.',
+            'meal_unavailable' => 'Kies een beschikbare maaltijd uit je eigen verzameling.',
+            'servings' => 'Vul een heel aantal porties in van minimaal 1.',
+        ],
+    ],
     'meals' => [
         'created' => 'Maaltijd aangemaakt.',
         'updated' => 'Maaltijd bijgewerkt.',
@@ -11,11 +28,9 @@ return [
 
     'validation' => [
         'meal_name_required' => 'Vul een naam voor de maaltijd in.',
-        'servings_required' => 'Vul het aantal porties in.',
-        'servings_integer' => 'Het aantal porties moet een heel getal zijn.',
-        'prep_day_required' => 'Kies een voorbereidingsdag.',
         'ingredients_required' => 'Voeg minimaal één ingrediënt toe.',
-        'ingredient_label_required' => 'Vul een ingrediënt in.',
+        'ingredient_product_required' => 'Kies een product.',
+        'meal_product_invalid' => 'Kies een product uit je eigen productenlijst.',
         'ingredient_quantity_required' => 'Vul een hoeveelheid in.',
         'ingredient_quantity_numeric' => 'De hoeveelheid moet een getal zijn.',
         'ingredient_unit_required' => 'Kies een eenheid.',

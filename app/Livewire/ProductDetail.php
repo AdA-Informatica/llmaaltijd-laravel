@@ -22,6 +22,13 @@ final class ProductDetail extends Component
     #[Locked]
     public string $barcode;
 
+    /** Where the back control leads: the product search, or the scanner the product came from. */
+    #[Locked]
+    public string $backUrl = '';
+
+    #[Locked]
+    public string $backLabel = '';
+
     /** @var ScoredProduct|null */
     public ?array $product = null;
 
@@ -75,9 +82,33 @@ final class ProductDetail extends Component
         $this->saved = true;
     }
 
-    public function placeholder(): View
+    /**
+     * Removes the product from the user's own products; the shared catalog entry stays.
+     */
+    public function removeFromCatalog(): void
     {
-        return view('livewire.product-detail-placeholder');
+        $user = auth()->user();
+
+        abort_unless($user instanceof User, 403);
+
+        $catalogProduct = $user->products()->where('barcode', $this->barcode)->first();
+
+        if ($catalogProduct !== null) {
+            $user->products()->detach($catalogProduct->getKey());
+        }
+
+        $this->saved = false;
+    }
+
+    /**
+     * @param  array{backUrl?: string, backLabel?: string}  $params  Parameters passed to the lazy component.
+     */
+    public function placeholder(array $params = []): View
+    {
+        return view('livewire.product-detail-placeholder', [
+            'backUrl' => $params['backUrl'] ?? '',
+            'backLabel' => $params['backLabel'] ?? '',
+        ]);
     }
 
     public function render(): View

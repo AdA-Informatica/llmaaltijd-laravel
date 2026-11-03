@@ -19,5 +19,4 @@ final class LogoutController
 
         return redirect()->route('login');
     }
-
 }

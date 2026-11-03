@@ -44,15 +44,6 @@ final class MealControllerTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_index_renders_saved_meals(): void
-    {
-        Meal::factory()->for($this->user)->create(['name' => 'Groentelasagne']);
-
-        $response = $this->get(route('meals.index'));
-
-        $response->assertOk()->assertSeeText('Groentelasagne');
-    }
-
     public function test_valid_payload_creates_a_meal(): void
     {
         $response = $this->post(route('meals.store'), $this->mealPayload());
@@ -60,11 +51,28 @@ final class MealControllerTest extends TestCase
         $meal = Meal::query()->firstOrFail();
         $response->assertRedirectToRoute('meals.index')->assertSessionHas('status', 'Maaltijd aangemaakt.');
         $this->assertSame('Tacoavond', $meal->name);
-        $this->assertSame(4, $meal->servings);
         $this->assertSame([
-            ['product_id' => (string) $this->product->getKey(), 'name' => 'Tacoschelpen', 'amount' => 12, 'unit' => 'g'],
+            ['product_id' => (string) $this->product->getKey(), 'name' => 'Tacoschelpen', 'amount' => 12.0, 'unit' => 'g'],
         ], $meal->products);
         $this->assertNotSame('8711111111111', (string) $this->product->getKey());
+        $this->assertIsArray($meal->getAttributes()['products']);
+        $this->assertIsArray($meal->getAttributes()['nutriments']);
+    }
+
+    public function test_index_lists_only_the_users_meals_with_edit_and_delete_actions(): void
+    {
+        $meal = Meal::factory()->for($this->user)->create(['name' => 'Groentelasagne']);
+        $otherUser = User::factory()->create();
+        Meal::factory()->for($otherUser)->create(['name' => 'Geheime soep']);
+
+        $response = $this->get(route('meals.index'));
+
+        $response->assertOk()
+            ->assertSeeText(['Groentelasagne', '2 ingrediënten'])
+            ->assertSee(route('meals.edit', $meal))
+            ->assertSee('aria-label="Groentelasagne verwijderen"', false)
+            ->assertDontSeeText('Geheime soep');
+        $otherUser->delete();
     }
 
     public function test_valid_payload_updates_a_meal(): void
@@ -73,13 +81,12 @@ final class MealControllerTest extends TestCase
 
         $response = $this->put(route('meals.update', $meal), $this->mealPayload([
             'name' => 'Nieuwe naam',
-            'servings' => 2,
         ]));
 
         $updatedMeal = $meal->fresh();
         $response->assertRedirectToRoute('meals.index')->assertSessionHas('status', 'Maaltijd bijgewerkt.');
         $this->assertSame('Nieuwe naam', $updatedMeal->name);
-        $this->assertSame(2, $updatedMeal->servings);
+        $this->assertSame('Tacoschelpen', $updatedMeal->products[0]['name']);
     }
 
     public function test_create_form_lists_products_owned_by_the_user(): void
@@ -125,8 +132,6 @@ final class MealControllerTest extends TestCase
 
         $response->assertSessionHasErrors([
             'name' => 'Vul een naam voor de maaltijd in.',
-            'servings' => 'Vul het aantal porties in.',
-            'prep_day' => 'Kies een voorbereidingsdag.',
             'ingredients' => 'Voeg minimaal één ingrediënt toe.',
         ]);
         $this->assertSame(0, Meal::query()->count());
@@ -137,8 +142,6 @@ final class MealControllerTest extends TestCase
     {
         return array_replace([
             'name' => 'Tacoavond',
-            'servings' => 4,
-            'prep_day' => 'Friday',
             'ingredient_product_id_0' => (string) $this->product->getKey(),
             'ingredient_quantity_0' => 12,
             'ingredient_unit_0' => 'g',

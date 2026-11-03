@@ -1,18 +1,18 @@
 @props(['nutrients'])
 
-<x-bladewind::card :has_shadow="false">
-    <h2 class="text-xl font-bold">{{ __('ui.scanner.nutrition_title') }}</h2>
-    <p class="mt-1 text-sm text-slate-500">{{ __('ui.scanner.per_100g') }}</p>
-
+<x-card :title="__('ui.scanner.nutrition_title')" :description="__('ui.scanner.per_100g')">
     @if (collect($nutrients)->contains('estimated', true))
-        <p class="mt-3 text-sm text-orange-700">{{ __('ui.scanner.estimated_hint') }}</p>
+        <p class="mb-4 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+            <x-bladewind::icon name="information-circle" class="mt-0.5 size-4 shrink-0" />
+            {{ __('ui.scanner.estimated_hint') }}
+        </p>
     @endif
 
-    <dl class="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
+    <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
         @foreach ($nutrients as $nutrientName => $nutrient)
-            <div wire:key="nutrient-{{ $nutrientName }}">
-                <dt class="text-sm text-slate-500">{{ __("ui.scanner.nutrients.{$nutrientName}") }}</dt>
-                <dd @class(['mt-1 text-lg font-bold', 'text-slate-400' => $nutrient['value'] === null])>
+            <div wire:key="nutrient-{{ $nutrientName }}" class="rounded-xl bg-slate-50 p-3">
+                <dt class="text-sm text-slate-600">{{ __("ui.scanner.nutrients.{$nutrientName}") }}</dt>
+                <dd @class(['mt-0.5 text-lg font-bold tabular-nums', 'text-slate-500' => $nutrient['value'] === null, 'text-slate-900' => $nutrient['value'] !== null])>
                     @if ($nutrient['value'] === null)
                         {{ __('ui.common.unknown') }}
                     @else
@@ -30,4 +30,4 @@
             </div>
         @endforeach
     </dl>
-</x-bladewind::card>
+</x-card>

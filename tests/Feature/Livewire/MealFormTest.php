@@ -49,12 +49,11 @@ final class MealFormTest extends TestCase
         Livewire::actingAs($this->user)
             ->test(MealForm::class)
             ->set('name', 'Tacoavond')
-            ->set('servings', '2')
-            ->set('prepDay', 'Friday')
+            ->call('addIngredient')
             ->set('ingredients.0.product_id', (string) $this->product->getKey())
             ->set('ingredients.0.quantity', '50')
-            ->assertSeeText('150,00 kcal')
-            ->assertSeeText('5,00 g')
+            ->assertSeeText('150,0 kcal')
+            ->assertSeeText('5,0 g')
             ->call('save')
             ->assertRedirect(route('meals.index'));
 
@@ -63,25 +62,51 @@ final class MealFormTest extends TestCase
         $this->assertEqualsWithDelta(150.0, $meal->nutriments['energy']['value'], 0.001);
         $this->assertEqualsWithDelta(5.0, $meal->nutriments['protein']['value'], 0.001);
         $this->assertTrue($meal->nutriments['protein']['estimated']);
+        $this->assertArrayNotHasKey('prep_day', $meal->getAttributes());
+        $this->assertIsArray($meal->getAttributes()['products']);
+        $this->assertIsArray($meal->getAttributes()['nutriments']);
     }
 
-    public function test_form_can_add_and_remove_ingredient_rows(): void
+    public function test_new_form_starts_without_rows_and_every_row_can_be_removed(): void
+    {
+        Livewire::actingAs($this->user)
+            ->test(MealForm::class)
+            ->assertSet('ingredients', [])
+            ->call('addIngredient')
+            ->call('addIngredient')
+            ->assertSet('ingredients.1.product_id', '')
+            ->call('removeIngredient', 0)
+            ->call('removeIngredient', 0)
+            ->assertSet('ingredients', []);
+    }
+
+    public function test_quantity_accepts_a_dutch_decimal_comma(): void
     {
         Livewire::actingAs($this->user)
             ->test(MealForm::class)
             ->call('addIngredient')
-            ->assertSet('ingredients.1.product_id', '')
-            ->call('removeIngredient', 0)
-            ->assertSet('ingredients', [['product_id' => '', 'quantity' => '', 'unit' => 'g']])
-            ->call('removeIngredient', 0)
-            ->assertSet('ingredients', [['product_id' => '', 'quantity' => '', 'unit' => 'g']]);
+            ->set('ingredients.0.product_id', (string) $this->product->getKey())
+            ->set('ingredients.0.quantity', '1,5')
+            ->assertSet('ingredients.0.quantity', '1.5')
+            ->assertSeeText('4,5 kcal');
+    }
+
+    public function test_form_does_not_save_a_meal_without_ingredients(): void
+    {
+        Livewire::actingAs($this->user)
+            ->test(MealForm::class)
+            ->set('name', 'Tacoavond')
+            ->call('save')
+            ->assertHasErrors(['ingredients' => 'required'])
+            ->assertNoRedirect();
+
+        $this->assertSame(0, $this->user->meals()->count());
     }
 
     public function test_edit_page_loads_the_meal_into_the_livewire_form(): void
     {
         $meal = $this->user->meals()->create([
             'name' => 'Oude maaltijd',
-            'servings' => 2,
             'prep_day' => 'Friday',
             'products' => [[
                 'product_id' => (string) $this->product->getKey(),
@@ -113,8 +138,7 @@ final class MealFormTest extends TestCase
         Livewire::actingAs($this->user)
             ->test(MealForm::class)
             ->set('name', 'Tacoavond')
-            ->set('servings', '2')
-            ->set('prepDay', 'Friday')
+            ->call('addIngredient')
             ->set('ingredients.0.product_id', (string) $otherProduct->getKey())
             ->set('ingredients.0.quantity', '50')
             ->call('save')

@@ -284,7 +284,7 @@ function initCalendar({
             let thisMonth = MONTH_NAMES[monthKey] || monthKey;
             title.className = "month-year text-lg tracking-wider cursor-pointer font-light";
             title.innerHTML = `
-                  <span class="month opacity-80 hover:opacity-100">${currentDate.toLocaleString("default", {month: "long"})}</span>
+                  <span class="month opacity-80 hover:opacity-100">${thisMonth}</span>
                   <span class="year opacity-80 hover:opacity-100">${currentDate.getFullYear()}</span>`;
         } else {
             title.className = "calendar-title text-lg tracking-wider font-light";
@@ -372,6 +372,17 @@ function initCalendar({
         });
 
         if (datePicker.classList.contains("hidden")) {
+            if (!useRange && dateFormat === "yyyy-mm-dd" && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.value)) {
+                const [year, month, day] = dateInput.value.split("-").map(Number);
+                const selectedDate = new Date(year, month - 1, day);
+
+                if (formatDate(selectedDate) === dateInput.value) {
+                    startDate = selectedDate;
+                    endDate = null;
+                    currentDate = new Date(selectedDate);
+                }
+            }
+
             monthView = false;
             yearView = false;
             renderCalendar();

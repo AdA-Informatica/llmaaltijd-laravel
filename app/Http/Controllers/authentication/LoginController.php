@@ -12,7 +12,6 @@ use Illuminate\View\View;
 
 final class LoginController
 {
-
     public function create(): View
     {
         return view('authentication.login');
@@ -25,7 +24,7 @@ final class LoginController
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             throw ValidationException::withMessages([
-                'password' => __('messages.authentication.invalid_credentials')
+                'password' => __('messages.authentication.invalid_credentials'),
             ]);
         }
 
@@ -33,5 +32,4 @@ final class LoginController
 
         return redirect()->intended(route('home.index'));
     }
-
 }

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Enums\PrepDay;
-use App\Models\Meal;
 use App\Models\User;
 use App\Services\DashboardDataService;
 use Illuminate\Contracts\View\View;
@@ -17,7 +15,7 @@ final readonly class HomeController
     {
         $user = $request->user();
 
-        if (!$user instanceof User) {
+        if (! $user instanceof User) {
             abort(403);
         }
 

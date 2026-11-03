@@ -36,6 +36,39 @@ final class ScannerProductTest extends TestCase
         $response->assertOk()->assertSeeLivewire(ScannerProduct::class);
     }
 
+    public function test_scanner_page_passes_only_a_valid_barcode_on_to_restore(): void
+    {
+        $this->withoutVite();
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct())]);
+        $user = User::factory()->make();
+
+        $this->actingAs($user)->get(route('scanner.index', ['barcode' => self::BARCODE]))
+            ->assertOk()->assertSee('data-restore-barcode="'.self::BARCODE.'"', false);
+        $this->actingAs($user)->get(route('scanner.index', ['barcode' => '<script>']))
+            ->assertOk()->assertSee('data-restore-barcode=""', false);
+    }
+
+    public function test_barcode_in_the_url_shows_its_product_again(): void
+    {
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct())]);
+
+        Livewire::withQueryParams(['barcode' => self::BARCODE])
+            ->test(ScannerProduct::class)
+            ->assertSet('product.name', 'Testpasta')
+            ->assertSee(route('products.show', ['product' => self::BARCODE, 'from' => 'scanner']));
+    }
+
+    public function test_scanned_barcode_is_kept_in_the_url_until_scanning_again(): void
+    {
+        Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct())]);
+
+        Livewire::test(ScannerProduct::class)
+            ->call('lookupProduct', self::BARCODE)
+            ->assertSet('scannedBarcode', self::BARCODE)
+            ->call('resetProduct')
+            ->assertSet('scannedBarcode', '');
+    }
+
     public function test_scanned_barcode_shows_python_product_and_marks_estimated_values(): void
     {
         Http::fake([self::PYTHON_URL.'/barcode*' => Http::response($this->pythonProduct())]);
@@ -124,7 +157,8 @@ final class ScannerProductTest extends TestCase
             ->assertSet('product', null)
             ->assertSet('error', null)
             ->assertSet('form.barcode', '')
-            ->assertSeeText('Scan een barcode om de voedingswaarden te zien.');
+            ->assertSee('data-scanner-empty', false)
+            ->assertDontSeeText('Opnieuw scannen');
     }
 
     public function test_known_nova_group_is_shown_without_estimate_label(): void

@@ -2,6 +2,8 @@
  * Native/polyfilled detector initialization and guide-region frame detection.
  */
 
+import { displayedVideoSize, intrinsicVideoSize } from './camera';
+import { requiredCanvasContext } from './dom';
 import {
     capturePointsToVideo,
     guideCaptureRegion,
@@ -11,11 +13,24 @@ import type {
     BarcodeDetectorGlobal,
     BarcodeDetectorInstance,
     Box,
+    CaptureRegion,
     DetectedBarcode,
+    Point,
 } from './types';
 
-const FORMATS = ['ean_8', 'ean_13', 'upc_a', 'upc_e'] as const;
+/** Retail barcode formats requested from the detector when supported. */
+const BARCODE_FORMATS = ['ean_8', 'ean_13', 'upc_a', 'upc_e'] as const;
+
+/** Largest detector-canvas width; wider guide crops are scaled down. */
+const MAX_CAPTURE_WIDTH = 960;
+
 let detectorPromise: Promise<BarcodeDetectorInstance> | null = null;
+
+/** Detects a barcode inside the guide region of the current video frame. */
+export type GuideDetector = (
+    detector: BarcodeDetectorInstance,
+    guide: Box,
+) => Promise<DetectedBarcode | null>;
 
 /**
  * Returns the shared detector, initializing the polyfilled API when necessary.
@@ -28,19 +43,7 @@ export async function readyDetector(): Promise<BarcodeDetectorInstance> {
         return detectorPromise;
     }
 
-    detectorPromise = Promise.resolve().then(async () => {
-        const barcodeGlobal = globalThis as typeof globalThis & BarcodeDetectorGlobal;
-        const Detector = barcodeGlobal.BarcodeDetector;
-
-        if (Detector === undefined) {
-            throw new Error('BarcodeDetector is unavailable.');
-        }
-
-        const supportedFormats = await Detector.getSupportedFormats();
-        const formats = FORMATS.filter((format) => supportedFormats.includes(format));
-
-        return new Detector({ formats });
-    }).catch((error: unknown) => {
+    detectorPromise = Promise.resolve().then(createDetector).catch((error: unknown) => {
         detectorPromise = null;
 
         throw error;
@@ -50,54 +53,89 @@ export async function readyDetector(): Promise<BarcodeDetectorInstance> {
 }
 
 /**
- * Captures the guide region and returns detector data in source-video pixels.
+ * Constructs a detector limited to the supported retail barcode formats.
+ */
+async function createDetector(): Promise<BarcodeDetectorInstance> {
+    const barcodeGlobal = globalThis as typeof globalThis & BarcodeDetectorGlobal;
+    const Detector = barcodeGlobal.BarcodeDetector;
+
+    if (Detector === undefined) {
+        throw new Error('BarcodeDetector is unavailable.');
+    }
+
+    const supportedFormats = await Detector.getSupportedFormats();
+    const formats = BARCODE_FORMATS.filter((format) => supportedFormats.includes(format));
+
+    return new Detector({ formats });
+}
+
+/**
+ * Narrows detector corner points to the four corners the overlay can represent.
+ *
+ * @param points Corner points returned by BarcodeDetector.
+ */
+function hasFourCorners(points: Point[]): points is BarcodeCorners {
+    return points.length === 4;
+}
+
+/**
+ * Creates a detector for the guide region of a video, backed by one reusable
+ * off-screen canvas.
  *
  * Results without the four corner points required by the rotating overlay are
  * ignored instead of being passed into geometry that cannot represent them.
  *
- * @param detector Active native or polyfilled barcode detector.
  * @param video Live camera video.
- * @param canvas Reusable off-screen detection canvas.
- * @param context Drawing context belonging to the detection canvas.
- * @param guide Visible guide geometry in scanner coordinates.
  */
-export async function detectBarcode(
-    detector: BarcodeDetectorInstance,
-    video: HTMLVideoElement,
-    canvas: HTMLCanvasElement,
-    context: CanvasRenderingContext2D,
-    guide: Box,
-): Promise<DetectedBarcode | null> {
-    const display = { width: video.clientWidth, height: video.clientHeight };
-    const videoDimensions = { width: video.videoWidth, height: video.videoHeight };
-    const capture = guideCaptureRegion(guide, display, videoDimensions, 960);
+export function createGuideDetector(video: HTMLVideoElement): GuideDetector {
+    const canvas = document.createElement('canvas');
+    const context = requiredCanvasContext(canvas, { willReadFrequently: true });
 
-    if (canvas.width !== capture.outputWidth || canvas.height !== capture.outputHeight) {
-        canvas.width = capture.outputWidth;
-        canvas.height = capture.outputHeight;
-    }
+    /**
+     * Draws the source-video crop onto the detection canvas, resizing it only
+     * when the crop dimensions change.
+     *
+     * @param capture Source-video crop and its output dimensions.
+     */
+    const drawCapture = (capture: CaptureRegion): void => {
+        if (canvas.width !== capture.outputWidth || canvas.height !== capture.outputHeight) {
+            canvas.width = capture.outputWidth;
+            canvas.height = capture.outputHeight;
+        }
 
-    context.drawImage(
-        video,
-        capture.left,
-        capture.top,
-        capture.width,
-        capture.height,
-        0,
-        0,
-        capture.outputWidth,
-        capture.outputHeight,
-    );
+        context.drawImage(
+            video,
+            capture.left,
+            capture.top,
+            capture.width,
+            capture.height,
+            0,
+            0,
+            capture.outputWidth,
+            capture.outputHeight,
+        );
+    };
 
-    const [barcode] = await detector.detect(canvas);
+    return async (detector, guide) => {
+        const capture = guideCaptureRegion(
+            guide,
+            displayedVideoSize(video),
+            intrinsicVideoSize(video),
+            MAX_CAPTURE_WIDTH,
+        );
 
-    if (barcode === undefined || barcode.cornerPoints.length !== 4) {
-        return null;
-    }
+        drawCapture(capture);
 
-    return {
-        value: barcode.rawValue,
-        format: barcode.format,
-        corners: capturePointsToVideo(barcode.cornerPoints as BarcodeCorners, capture),
+        const [barcode] = await detector.detect(canvas);
+
+        if (barcode === undefined || !hasFourCorners(barcode.cornerPoints)) {
+            return null;
+        }
+
+        return {
+            value: barcode.rawValue,
+            format: barcode.format,
+            corners: capturePointsToVideo(barcode.cornerPoints, capture),
+        };
     };
 }

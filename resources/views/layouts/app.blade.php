@@ -1,111 +1,106 @@
+@php
+    $showNavigation = auth()->check() && ! request()->routeIs('login', 'register');
+    $hideTabBar = ! $showNavigation || View::hasSection('hide-tab-bar');
+    $navigation = [
+        ['route' => 'home.index', 'pattern' => 'home.*', 'icon' => 'home', 'label' => __('ui.nav.home')],
+        ['route' => 'products.index', 'pattern' => 'products.*', 'icon' => 'magnifying-glass', 'label' => __('ui.nav.products')],
+        ['route' => 'scanner.index', 'pattern' => 'scanner.*', 'icon' => 'qr-code', 'label' => __('ui.nav.scanner'), 'mobileOnly' => true],
+        ['route' => 'meals.index', 'pattern' => 'meals.*', 'icon' => 'clipboard-document-list', 'label' => __('ui.nav.meals')],
+        ['route' => 'account.index', 'pattern' => 'account.*', 'icon' => 'user-circle', 'label' => __('ui.nav.account')],
+    ];
+@endphp
 <!DOCTYPE html>
 <html lang="nl">
 
     <head>
-
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="csrf-token" content="{{ csrf_token() }}">
-        <meta name="theme-color" content="#0f766e">
+        <meta name="theme-color" content="#467655">
+        <link rel="icon" href="{{ asset('favicon.svg') }}" type="image/svg+xml">
 
         <title>{{ $title ?? config('app.name') }}</title>
 
         <link rel="stylesheet" href="{{ asset('vendor/bladewind/css/bladewind-ui-no-preflight.min.css') }}">
         @vite(['resources/css/app.css', 'resources/js/app.ts'])
-
+        @livewireStyles
     </head>
 
-    <body class="pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <body @class([
+        'min-h-dvh',
+        'pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0' => ! $hideTabBar,
+        'pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-0' => View::hasSection('hide-tab-bar'),
+    ])>
         @bladewindScripts
 
-        @if(!request()->routeIs('login') && !request()->routeIs('register'))
-            <header class="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:static lg:h-16 lg:border-t-0 lg:border-b lg:pb-0">
+        @if ($showNavigation)
+            {{-- Desktop: top bar. Phones: an app bar is not needed because every page has its own header. --}}
+            <header class="sticky top-0 z-40 hidden border-b border-slate-200 bg-white/95 backdrop-blur lg:block">
+                <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-6 px-6">
+                    <a href="{{ route('home.index') }}" class="flex items-center gap-2 text-lg font-bold text-slate-900">
+                        <x-app-logo class="size-8" />
+                        {{ config('app.name') }}
+                    </a>
 
-                <div class="mx-auto h-16 max-w-7xl lg:flex lg:items-center lg:justify-between lg:px-6">
-
-                    <a href="{{ route('home.index') }}" class="hidden text-xl font-bold tracking-tight text-slate-900 lg:block">{{ config('app.name') }}</a>
-
-                    <nav class="grid h-full w-full grid-cols-5 lg:flex lg:w-auto lg:items-center lg:gap-1" aria-label="{{ __('ui.nav.label') }}">
-
-                        <a href="{{ route('home.index') }}"
-                           @if (request()->routeIs('home.*')) aria-current="page" @endif
-                            @class([
-                                'relative flex h-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors after:absolute after:inset-x-3 after:bottom-0 after:hidden after:h-0.5 after:rounded-full lg:flex-row lg:gap-2 lg:px-3 lg:text-sm lg:after:block',
-                                'text-slate-900 lg:after:bg-slate-900' => request()->routeIs('home.*'),
-                                'text-slate-500 hover:text-slate-700 lg:after:bg-transparent lg:hover:text-slate-900' => ! request()->routeIs('home.*'),
-                            ])>
-
-                            <x-bladewind::icon name="home" :type="request()->routeIs('home.*') ? 'solid' : 'outline'" size="medium" />
-                            <span>{{ __('ui.nav.home') }}</span>
-                        </a>
-
-                        <a href="{{ route('scanner.index') }}"
-                           @if (request()->routeIs('scanner.*')) aria-current="page" @endif
-                            @class([
-                                'relative flex h-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors lg:hidden',
-                                'text-slate-900 lg:after:bg-slate-900' => request()->routeIs('scanner.*'),
-                                'text-slate-500 hover:text-slate-700 lg:after:bg-transparent lg:hover:text-slate-900' => ! request()->routeIs('scanner.*'),
-                            ])>
-
-                            <x-bladewind::icon name="qr-code" :type="request()->routeIs('scanner.*') ? 'solid' : 'outline'" size="medium" />
-                            <span>{{ __('ui.nav.scanner') }}</span>
-                        </a>
-
-                        <a href="{{ route('products.index') }}"
-                           @if (request()->routeIs('products.*')) aria-current="page" @endif
-                            @class([
-                                'relative flex h-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors after:absolute after:inset-x-3 after:bottom-0 after:hidden after:h-0.5 after:rounded-full lg:flex-row lg:gap-2 lg:px-3 lg:text-sm lg:after:block',
-                                'text-slate-900 lg:after:bg-slate-900' => request()->routeIs('products.*'),
-                                'text-slate-500 hover:text-slate-700 lg:after:bg-transparent lg:hover:text-slate-900' => ! request()->routeIs('products.*'),
-                            ])>
-
-                            <x-bladewind::icon name="magnifying-glass" :type="request()->routeIs('products.*') ? 'solid' : 'outline'" size="medium" />
-                            <span>{{ __('ui.nav.products') }}</span>
-                        </a>
-
-                        <a href="{{ route('meals.index') }}"
-                           @if (request()->routeIs('meals.*')) aria-current="page" @endif
-                            @class([
-                                'relative flex h-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors after:absolute after:inset-x-3 after:bottom-0 after:hidden after:h-0.5 after:rounded-full lg:flex-row lg:gap-2 lg:px-3 lg:text-sm lg:after:block',
-                                'text-slate-900 lg:after:bg-slate-900' => request()->routeIs('meals.*'),
-                                'text-slate-500 hover:text-slate-700 lg:after:bg-transparent lg:hover:text-slate-900' => ! request()->routeIs('meals.*'),
-                            ])>
-
-                            <x-bladewind::icon name="clipboard-document-list" :type="request()->routeIs('meals.*') ? 'solid' : 'outline'" size="medium" />
-                            <span>{{ __('ui.nav.meals') }}</span>
-                        </a>
-
-                        <span class="mx-2 hidden h-6 w-px bg-slate-200 lg:block" aria-hidden="true"></span>
-
-                        <a href="{{ route('account.index') }}"
-                           @if (request()->routeIs('account.*')) aria-current="page" @endif
-                            @class([
-                                'relative flex h-full flex-col items-center justify-center gap-1 text-xs font-medium transition-colors after:absolute after:inset-x-3 after:bottom-0 after:hidden after:h-0.5 after:rounded-full lg:flex-row lg:gap-2 lg:px-3 lg:text-sm lg:after:block',
-                                'text-slate-900 lg:after:bg-slate-900' => request()->routeIs('account.*'),
-                                'text-slate-500 hover:text-slate-700 lg:after:bg-transparent lg:hover:text-slate-900' => ! request()->routeIs('account.*'),
-                            ])>
-
-                            <x-bladewind::icon name="user-circle" :type="request()->routeIs('account.*') ? 'solid' : 'outline'" size="medium" />
-                            <span>{{ __('ui.nav.account') }}</span>
-                        </a>
-
+                    <nav class="flex items-center gap-1" aria-label="{{ __('ui.nav.label') }}">
+                        @foreach ($navigation as $item)
+                            @continue($item['mobileOnly'] ?? false)
+                            @php($isActive = request()->routeIs($item['pattern']))
+                            <a href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif
+                                @class([
+                                    'flex h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors',
+                                    'bg-primary-50 text-primary-700' => $isActive,
+                                    'text-slate-600 hover:bg-slate-100 hover:text-slate-900' => ! $isActive,
+                                ])>
+                                <x-bladewind::icon :name="$item['icon']" :type="$isActive ? 'solid' : 'outline'" class="size-5" />
+                                {{ $item['label'] }}
+                            </a>
+                        @endforeach
                     </nav>
                 </div>
-
             </header>
 
-            <x-modals.logout-modal />
-        @endif
-
-        @if (session('status'))
-            <div class="mx-auto max-w-6xl px-6 pt-6">
-                <x-bladewind::alert type="success" :show_close_icon="false">{{ session('status') }}</x-bladewind::alert>
-            </div>
+            @unless ($hideTabBar)
+                {{-- Phones and tablets: bottom tab bar with scanning, the in-store task, as the raised centre tab. --}}
+                <nav class="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="{{ __('ui.nav.label') }}">
+                    <ul class="mx-auto grid h-16 max-w-lg grid-cols-5">
+                        @foreach ($navigation as $item)
+                            @php($isActive = request()->routeIs($item['pattern']))
+                            <li class="flex">
+                                @if ($item['mobileOnly'] ?? false)
+                                    <a href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif class="flex flex-1 flex-col items-center justify-end gap-0.5 pb-1.5 text-xs font-semibold text-primary-700">
+                                        <span class="-mt-5 flex size-14 items-center justify-center rounded-full bg-primary-500 text-white shadow-lg shadow-primary-900/20 ring-4 ring-white">
+                                            <x-bladewind::icon :name="$item['icon']" type="solid" class="size-7" />
+                                        </span>
+                                        {{ $item['label'] }}
+                                    </a>
+                                @else
+                                    <a href="{{ route($item['route']) }}" @if ($isActive) aria-current="page" @endif
+                                        @class([
+                                            'flex flex-1 flex-col items-center justify-center gap-1 text-xs',
+                                            'font-semibold text-primary-700' => $isActive,
+                                            'font-medium text-slate-600' => ! $isActive,
+                                        ])>
+                                        <span @class(['flex h-8 w-14 items-center justify-center rounded-full transition-colors', 'bg-primary-100' => $isActive])>
+                                            <x-bladewind::icon :name="$item['icon']" :type="$isActive ? 'solid' : 'outline'" class="size-6" />
+                                        </span>
+                                        {{ $item['label'] }}
+                                    </a>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </nav>
+            @endunless
         @endif
 
         @yield('content')
 
-        <script src="{{ asset('vendor/bladewind/js/helpers.js') }}"></script>
+        @if (session('status'))
+            <x-toast :message="session('status')" @class(['bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6' => ! $hideTabBar]) />
+        @endif
+
+        @livewireScripts
     </body>
 
 </html>

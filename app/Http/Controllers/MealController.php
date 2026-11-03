@@ -20,7 +20,7 @@ final readonly class MealController
         return view('meals.index', [
             'meals' => $request->user()
                 ->meals()
-                ->latest('updated_at')
+                ->orderBy('name')
                 ->get(),
         ]);
     }
@@ -89,7 +89,7 @@ final readonly class MealController
     }
 
     /**
-     * @return array{name: string, servings: int, prep_day: string, products: list<array{product_id: string, name: string, amount: float, unit: string}>}
+     * @return array{name: string, products: list<array{product_id: string, name: string, amount: float, unit: string}>}
      */
     private function mealAttributes(SaveMealRequest $request): array
     {
@@ -97,8 +97,6 @@ final readonly class MealController
 
         return [
             'name' => trim($validated['name']),
-            'servings' => (int) $validated['servings'],
-            'prep_day' => $validated['prep_day'],
             'products' => collect($validated['ingredients'])
                 ->map(fn (array $ingredient): array => [
                     'product_id' => $ingredient['product_id'],

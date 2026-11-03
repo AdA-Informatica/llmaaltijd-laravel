@@ -1,23 +1,21 @@
-<div>
+<x-page
+    :title="$product['name'] ?? ($product !== null ? __('ui.scanner.unnamed_product') : __('ui.products.detail_title'))"
+    :description="$product !== null ? __('ui.scanner.barcode', ['barcode' => $product['barcode']]) : null"
+    :back="$backUrl ?: route('products.index')"
+    :back-label="$backLabel ?: __('ui.products.back')"
+>
     @if ($product !== null)
-        <div class="mb-6">
-            <h1 class="text-3xl font-bold tracking-tight">{{ $product['name'] ?? __('ui.scanner.unnamed_product') }}</h1>
-            <p class="mt-1 text-sm text-slate-500">{{ __('ui.scanner.barcode', ['barcode' => $product['barcode']]) }}</p>
-        </div>
-
-        <div class="my-5">
+        <x-slot:actions>
             @if ($saved)
-                <p class="text-sm font-medium text-emerald-700" role="status">{{ __('ui.products.saved_to_catalog') }}</p>
+                <x-button variant="secondary" icon="trash" wire:click="removeFromCatalog" wire:loading.attr="disabled" wire:target="removeFromCatalog">{{ __('ui.products.remove_from_catalog') }}</x-button>
             @else
-                <x-bladewind::button type="secondary" radius="medium" uppercasing="false" wire:click="saveToCatalog">
-                    {{ __('ui.products.save_to_catalog') }}
-                </x-bladewind::button>
+                <x-button icon="plus" wire:click="saveToCatalog" wire:loading.attr="disabled" wire:target="saveToCatalog">{{ __('ui.products.save_to_catalog') }}</x-button>
             @endif
-        </div>
+        </x-slot:actions>
 
-        <div class="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div class="grid gap-4 lg:grid-cols-2 lg:gap-6">
             <x-prep-score :prep-score="$product['prep_score']" />
-            <div class="flex flex-col gap-5">
+            <div class="flex min-w-0 flex-col gap-4 lg:gap-6">
                 <x-nutrition-card :nutrients="$product['nutrients']" />
                 <x-nova-badge :nova="$product['nova']" />
             </div>
@@ -25,4 +23,4 @@
     @else
         <x-bladewind::alert type="error" :show_close_icon="false">{{ $error }}</x-bladewind::alert>
     @endif
-</div>
+</x-page>

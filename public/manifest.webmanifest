@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "LLMaaltijd",
-  "short_name": "Maaltijd",
+  "short_name": "LLMaaltijd",
   "description": "Plan je maaltijden en houd je ingrediënten overzichtelijk.",
   "start_url": "/",
   "scope": "/",

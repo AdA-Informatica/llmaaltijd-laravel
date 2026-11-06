@@ -20,6 +20,10 @@ services:
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
       MAIL_MAILER: log
+      PYTHON_API_URL: ${PYTHON_API_URL:-http://host.docker.internal:8100}
+      PYTHON_API_TIMEOUT: ${PYTHON_API_TIMEOUT:-30}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       mongo:
         condition: service_healthy

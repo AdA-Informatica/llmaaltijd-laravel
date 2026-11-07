@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="LLMaaltijd">
+  <rect width="512" height="512" rx="112" fill="#eaf3e9"/>
+  <circle cx="256" cy="270" r="164" fill="#fbfaf7" stroke="#5b956e" stroke-width="16"/>
+  <circle cx="256" cy="270" r="132" fill="none" stroke="#d8e8d7" stroke-width="9"/>
+  <path d="M256 347 C256 318 256 292 256 263" fill="none" stroke="#467655" stroke-width="17" stroke-linecap="round"/>
+  <path d="M256 278 C210 273 177 238 185 190 C229 190 266 222 256 278Z" fill="#5b956e"/>
+  <path d="M256 265 C260 218 297 187 344 190 C350 235 319 270 256 286Z" fill="#467655"/>
+  <path d="M198 204 C218 224 237 244 254 267" fill="none" stroke="#eaf3e9" stroke-width="8" stroke-linecap="round"/>
+  <path d="M329 204 C307 226 284 249 258 275" fill="none" stroke="#eaf3e9" stroke-width="8" stroke-linecap="round"/>
+</svg>

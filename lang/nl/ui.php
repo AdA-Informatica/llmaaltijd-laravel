@@ -318,6 +318,7 @@ return [
         'saved_title' => 'Mijn producten',
         'saved_description' => 'Deze producten kun je gebruiken in je maaltijden.',
         'saved_empty' => 'Je hebt nog geen producten bewaard. Zoek hierboven of scan een product in de winkel.',
+        'saved_empty_lg' => 'Je hebt nog geen producten bewaard. Zoek hierboven naar een product.',
         'scan' => 'Product scannen',
         'saved' => 'Bewaard',
         'save' => 'Bewaren',

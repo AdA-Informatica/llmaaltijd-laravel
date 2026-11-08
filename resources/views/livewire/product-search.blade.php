@@ -39,8 +39,13 @@
             <x-card :title="__('ui.products.saved_title')" :description="__('ui.products.saved_description')">
                 @if ($savedProducts->isEmpty())
                     <div class="flex flex-col items-start gap-4">
-                        <p class="text-slate-600">{{ __('ui.products.saved_empty') }}</p>
-                        <x-button :href="route('scanner.index')" variant="secondary" icon="qr-code" class="w-full lg:hidden">{{ __('ui.products.scan') }}</x-button>
+                        <p class="text-slate-600">
+                            <span class="lg:hidden">{{ __('ui.products.saved_empty') }}</span>
+                            <span class="hidden lg:inline">{{ __('ui.products.saved_empty_lg') }}</span>
+                        </p>
+                        <div class="lg:hidden">
+                            <x-button :href="route('scanner.index')" variant="secondary" icon="qr-code" class="w-full lg:hidden">{{ __('ui.products.scan') }}</x-button>n>
+                        </div>
                     </div>
                 @else
                     <ul class="-mx-3 -mb-2">
